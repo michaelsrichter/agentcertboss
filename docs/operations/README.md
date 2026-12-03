@@ -29,6 +29,13 @@ and secret scans passed. That failure applied to the old corporate-account repos
 about the personal public repository. No enterprise policy was changed and no
 self-hosted runner was configured.
 
+The personal repository can run hosted CI. Its first run passed backend,
+frontend, Bicep and guidance checks. The secret job used the action's older
+default scanner, which did not recognize the scoped allowlist format.
+Pinning Gitleaks 8.30.1 matches the local scanner. The existing exceptions are
+limited to public role IDs, a method signature and an intentionally invalid
+JWT fixture; they do not permit real secrets.
+
 Initial certificate registration is an explicit operator action and succeeded
 in the personal tenant. Later registration/removal is automatic through the
 documented credential-only PATCH API. The hosting managed identity holds the
