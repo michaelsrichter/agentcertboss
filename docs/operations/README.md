@@ -36,6 +36,10 @@ Pinning Gitleaks 8.30.1 matches the local scanner. The existing exceptions are
 limited to public role IDs, a method signature and an intentionally invalid
 JWT fixture; they do not permit real secrets.
 
+The corrected personal hosted CI run passed all five jobs: backend, frontend,
+Bicep, guidance and secret scanning. The public checkout fixes line endings
+to LF so Windows source extraction and `.NET format` agree with Linux CI.
+
 Initial certificate registration is an explicit operator action and succeeded
 in the personal tenant. Later registration/removal is automatic through the
 documented credential-only PATCH API. The hosting managed identity holds the

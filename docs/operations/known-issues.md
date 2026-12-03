@@ -284,3 +284,16 @@ runtime quota remains in force. There is still no unattended renewal scheduler.
 An expired certificate may fail the TLS handshake before an HTTP request reaches
 the API. That result is shown as **no HTTP response**, not HTTP 200 or an invented
 403. Flow A and Flow B evidence remain separate.
+
+The recovery path was exercised in the personal tenant on 3 December:
+certificate `cert_86091aa9c0f740fb90c7f42378340cd6`, public Graph key
+`3650e4e3-0aef-4e3a-996a-45f2ad9ad4a3`, SHA-256
+`F088C997504D189D1D7C9978D98B082A4204770E0A5718C8A14CD85605B373B5`.
+Graph confirmed the parent/child relationship and exact public key. Fresh
+verification returned token API 200. A real Foundry model/function/result
+round trip then returned **Flow A 200 and Flow B 200** with the same fingerprint.
+The expired prior certificate returned **Entra 401 / 700027** and a failed
+mTLS handshake, correctly labeled **no HTTP response**. An independent scripted
+hosted lifecycle check also proved mTLS 200 during rotation overlap and 403
+after retirement. The remaining eighth Foundry manifest slot is reserved for
+a presenter-initiated rotation; these checks did not consume it.

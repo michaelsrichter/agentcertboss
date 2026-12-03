@@ -37,6 +37,12 @@ corporate policy was weakened. These are recorded checks, **not a promise that
 an old 30-day certificate is still valid**. Check current validity and run
 Verify before presenting. See [the recorded evidence](operations/known-issues.md).
 
+On 3 December the all-expired recovery path restored a fresh registered
+certificate. The live Foundry tool returned 200 for both flows; an expired
+credential separately returned Entra 401 and an mTLS handshake failure.
+That failure produced no HTTP API response. The preserved extra credential
+slot allows a presenter to demonstrate the next rotation explicitly.
+
 ## 1. Foundry owns the agent definition, not the private key
 
 The prompt agent's model and instructions come from `config/models.json` and

@@ -41,7 +41,7 @@ public static partial class MaintenanceAuthorization
                 : "Trusted client certificate, active inventory record, and allowed identity mapping",
             IdentityAssurance = authenticationMode == "entra-token"
                 ? "Microsoft Entra access token; certificate acquisition is verified separately"
-                : "Local certificate identity mapping; Entra registration is not verified",
+                : "Local certificate identity mapping; no Entra token or live directory lookup on this mTLS request",
             AuthenticationMode = authenticationMode
         };
     }
