@@ -1,5 +1,5 @@
 {
-  "$comment": "Model settings for the personal maintenance Foundry prompt agent. Corporate history used gpt-4o-mini; that model now rejects new deployments. Prices below are planning assumptions, not a billing quote.",
+  "$comment": "Model settings for the personal .NET Microsoft Agent Framework hosted agent. Deployment is passed through azd configuration. Prices are planning assumptions, not a billing quote.",
   "roles": {
     "maintenance": {
       "description": "Bounded synthetic maintenance tool demonstration.",
@@ -16,7 +16,7 @@
       },
       "prompt": {
         "systemFile": "config/maintenance-agent.txt",
-        "instruction": "Check the simulated maintenance actions for asset {assetId} using check_maintenance. Report both authentication results."
+        "instruction": "Use the bounded CheckMaintenance C# tool once. Report only returned authentication evidence."
       }
     }
   }

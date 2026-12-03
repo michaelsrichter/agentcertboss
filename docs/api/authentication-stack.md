@@ -1,144 +1,217 @@
-# Certificate and authentication APIs and SDKs
+# API and authentication inventory
 
-This is the inventory of interfaces **actually used by this demo**. A certificate
-is a public identity document; the private key proves possession. An access
-token is a different credential, issued by Entra for one API audience.
+The certificate API signs public requests. The agent API owns the key,
+directory registration, and access tests. They are separate services with
+independent websites.
 
-**API (application programming interface)** handles requests from software.
-An **SDK (software development kit)** is a library that helps call it.
-**PKI (public key infrastructure)** is the system of authorities, certificates
-and trust. A **CA (certificate authority)** signs certificates.
-A **CSR (certificate signing request)** carries the public key for signing.
-A **JWT (JSON Web Token)** is a message used here as a signed proof.
-**TLS (Transport Layer Security)** protects a connection. **mTLS (mutual TLS)**
-checks certificates on both sides. **HTTP (Hypertext Transfer Protocol)** is
-the protocol used for API requests. **REST (Representational State Transfer)**
-is a common way to design those requests. **PFX (Personal Information Exchange)
-/ PKCS#12** is the encrypted file format used here for a certificate and private key.
-**OIDC** is OpenID Connect, which publishes identity-service metadata.
+An **application programming interface (API)** accepts software requests.
+A **software development kit (SDK)** is a library that helps call one.
+A **certificate authority (CA)** signs public certificates. A **certificate
+signing request (CSR)** carries a public key. **Microsoft Graph** manages
+directory records. **Transport Layer Security (TLS)** protects a connection;
+**mutual TLS (mTLS)** checks certificates on both sides.
 
-An **HSM (hardware security module)** protects keys in dedicated hardware.
-**OCSP (Online Certificate Status Protocol)** and **CRLs (certificate revocation
-lists)** help check revoked certificates. A **SAN (subject alternative name)**
-is a name in a certificate; **EKU (extended key usage)** limits its intended use.
-**SHA-256** is the method used to calculate a certificate fingerprint.
-A **managed identity** is an Azure-managed identity used by the hosting server.
-**ARM (Azure Resource Manager)** manages Azure resources. A **CLI (command-line
-interface)** runs commands. A **VM (virtual machine)** is a software-based computer.
+## Compiled runtime and package versions
 
-## Two workspaces, one real certificate
+There are two production `.csproj` projects. The agent project targets .NET
+10 and uses these compiled **NuGet packages**, downloadable .NET libraries.
+This is build evidence, not proof of a successful hosted deployment.
 
-The **Agent Cert Boss PKI console** is an original mock enterprise PKI
-administration experience, inspired by the capabilities described on the
-[EJBCA Enterprise product page](https://www.keyfactor.com/products/ejbca-enterprise/).
-Its .NET demonstration CA really signs certificates, but **no EJBCA product,
-REST service, SDK, HSM, OCSP responder or CRL distribution service is connected**.
-There is no Keyfactor endorsement or product UI reproduction.
-
-The separate **agent workspace** uses a real Foundry prompt agent, real Entra
-child Agent ID, parent blueprint and customer-managed certificate. The runtime
-generates the key and CSR, obtains the signed public certificate from the
-demonstration CA, attaches its private key, and keeps the encrypted PFX on the
-server. Only the public certificate is registered in the blueprint's
-`keyCredentials`. The child does not receive a copy of the private key.
-
-The table below separates provisioning, runtime management and workload
-authentication. None of these operations puts a private key, password, signed
-assertion or access token in the model prompt or browser response.
-
-## External service interfaces
-
-| Interface and operation | Caller and purpose | Source |
+| Package | Compiled version | Job |
 |---|---|---|
-| Microsoft Graph `GET /v1.0/applications/{blueprintId}?$select=id,appId,keyCredentials` | Hosting managed identity reads and validates the exact specialized blueprint and all existing public keys | `AgentCertificateClient.ReadKeysAsync` |
-| Microsoft Graph `PATCH /v1.0/applications/{blueprintId}/microsoft.graph.agentIdentityBlueprint` with `keyCredentials` | Hosting managed identity registers/removes an exact public key, preserving unrelated keys and reading back the complete result | `AgentCertificateClient.WriteKeysAsync` |
-| Entra `POST https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token`, first exchange | Blueprint client signs a JWT assertion with its registered certificate private key. `fmi_path` selects the child; scope is `api://AzureADTokenExchange/.default`. The result is T1 | `BlueprintTokenAsync`, `Assertion` |
-| Same Entra endpoint, second exchange | Child client uses T1 as its assertion, requesting `api://{apiAudience}/.default`. The result is the child's API bearer token T2 | `AgentTokenAsync` |
-| Foundry `POST {projectEndpoint}/openai/responses?api-version=2025-11-15-preview`, `Foundry-Features: AgentEndpoints=V1Preview` | Hosting managed identity calls a versioned prompt-agent reference, receives one function request, and returns bounded tool evidence for the final answer | `FoundryAgentClient.ResponseAsync`, `RunAsync` |
-| Entra OpenID Connect discovery and signing-key metadata for the configured tenant | ASP.NET Core JWT bearer middleware resolves issuer signing keys; the API validates issuer, signature, audience and lifetime, then checks child `oid` and `Maintenance.Execute` | `Program.cs`, `MaintenanceAuthorization.cs` |
-| Azure Instance Metadata / managed identity token service, accessed through Azure.Identity | Azure platform supplies hosting identity access tokens for Graph and Foundry. This demo neither retrieves nor replaces its internal certificate credentials | `ManagedIdentityCredential`, scopes `https://graph.microsoft.com/.default` and `https://ai.azure.com/.default` |
-| Azure Resource Manager API through Azure CLI / Bicep | Operator deploys App Service, managed identity, private Key Vault, monitoring and model infrastructure. This is deployment, not either workload flow | `infra/web-demo`, `tools/deploy-web.ps1` |
-| Key Vault references resolved by App Service | Hosting platform resolves the CA/PFX password and website password material from the private vault; no application Key Vault SDK call is required | `infra/web-demo/main.bicep` |
-| Azure Monitor trace ingestion over HTTPS | OpenTelemetry sends only the approved request fields. Hosting managed identity authenticates; local-key ingestion and automatic content collection are off | `RequestTelemetry.cs` |
-| Log Analytics `POST https://api.loganalytics.azure.com/v1/workspaces/{workspaceId}/query` | Server uses its managed identity and one fixed query, then returns approved columns only. Visitors cannot send KQL (the query language) | `MonitorReader.cs` |
+| `Microsoft.Agents.AI.Foundry` | `1.24.0-preview.261006.1` | Agent Framework agent creation and execution through `.AsAIAgent` and `.RunAsync` |
+| `Azure.AI.AgentServer.Invocations` | `1.0.0-beta.7` | Official hosted invocation server |
+| `Azure.Monitor.OpenTelemetry.Exporter` | `1.7.0` | Safe trace export to Azure Monitor |
 
-Graph uses the explicit application permission
-`AgentIdentityBlueprint.AddRemoveCreds.All`. **It is tenant-wide**, not scoped to
-one blueprint. The runtime fixes its target and requires a fresh certificate
-token before automatic rotation/removal, but that is an application control,
-not an extra directory-enforced scope. Initial registration and all-expired
-recovery use the operator's separate owner-authorized Graph session.
+The configured Microsoft package mirror does not offer Invocations beta 8.
+The Agent Framework 1.28 trial produced a dependency mismatch in this
+environment. These versions record the set that actually compiled; they do
+not claim later releases are generally unsupported. Retest the complete
+dependency set before changing a preview version.
 
-The recovery helper reads `/beta/applications/{id}` and
-`/beta/servicePrincipals/{childId}` to confirm specialized object types and the
-parent relationship, then updates the exact public-key collection. This
-operator path is distinct from the runtime's documented v1.0 specialized PATCH.
-The historical `addKey`/`removeKey` attempts are not the successful runtime path.
+The root `azure.yaml` describes **hosted code**, with the .NET 10 runtime and
+Invocations `2.0.0` protocol. It does not create a prompt-agent definition.
+The protocol version is separate from the invocation-server package version.
 
-## Local API and TLS interfaces
+## Generic certificate service: Agent Cert Boss
 
-| Interface | What really happens |
+The green console and generic API run in `backend/AgentCertBoss.Api`.
+Owner labels support services, devices, and automation equally. They contain
+no Foundry, parent-blueprint, or child-Agent-ID fields.
+
+These are the certificate routes. “Public” describes certificate material,
+not anonymous management permission. The website gate and machine authorization
+remain separate from certificate policy.
+
+The PKI API's application ID URI, the audience expected in machine tokens, is
+`api://a49d52d8-9327-48a7-84c3-d6e837f6e491`.
+The hosted runtime uses `Certificates.Manage` for lifecycle work.
+The remote target uses `Certificates.Read` for issuer and inventory checks.
+Read access must not grant enrollment, renewal, or revocation.
+
+| Method and route | Input or result |
 |---|---|
-| `POST /v1/certificates/enroll/csr` | Validates the signed PKCS#10 CSR, RSA policy, subject and allowed SANs; issues a 30-day X.509 client certificate. It never accepts a caller's private key |
-| `GET /v1/certificates`, `GET /v1/certificates/{id}`, download and events | Public certificate inventory, SHA-256 fingerprint, validity and lifecycle evidence. Metadata alone does not grant authorization |
-| `POST /v1/foundry/enroll` | Runtime owns key generation, CSR, signed certificate and encrypted PFX; creates pending bootstrap/recovery registration, not a successful Graph result |
-| `GET /v1/foundry/{id}/public` | Exact public certificate and proposed Graph key ID/payload for operator registration. No PFX download |
-| `POST /v1/foundry/{id}/verify` | Fresh T1/T2 acquisition and accepted token API call are required before the runtime records `verified` |
-| `POST /v1/foundry/{id}/renew`, `POST /v1/foundry/{id}/register` | New private key and CSR, or retry of the exact pending public key; requires a different verified active signer for automatic Graph work |
-| `POST /v1/certificates/{id}/revoke` | Local retirement first, then Graph removal using a verified active replacement. A Graph failure remains explicitly pending |
-| `POST /v1/foundry/call` | Invokes Foundry. Only the approved `check_maintenance` tool with the requested synthetic asset can execute. Returns independent Flow A and Flow B evidence |
-| `GET /maintenance/actions?assetId=P-103` | Flow A: validates the child T2 bearer token. No certificate accompanies this HTTP API request |
-| `GET https://127.0.0.1:8443/maintenance/actions-mtls?assetId=P-103` | Flow B: real TLS client-certificate handshake, server name/CA verification, client chain/validity, active local inventory and verified runtime mapping. No Entra access token is used in this path |
-| `/v1/demo/*` | Optional scripted mTLS-only lab. Synthetic IDs are **not** registered Entra Agent IDs |
-| `POST /login`, session cookie and logout | Shared website password for visitors. Separate from workload authentication and not a per-person identity/audit system |
-| `GET /v1/monitor/status`, `GET /v1/monitor/logs` | Safe logging setup and local prepared events, separately from rows actually read back from Azure Monitor |
+| `GET /v1/issuer` | Public `certificatePem` and supported `policies` |
+| `GET /v1/certificates` | Public records; optional `ownerReference`, `useCase`, and `status` filters |
+| `GET /v1/certificates/{id}` | One public certificate record |
+| `POST /v1/certificates/enroll/csr` | Signed public CSR, subject, SAN names, generic owner, policy, allowed metadata |
+| `POST /v1/certificates/{id}/download` | Public certificate output; no private key |
+| `POST /v1/certificates/{id}/renew` | Replacement CSR and names; old key stays with its owner |
+| `POST /v1/certificates/{id}/revoke` | Supported reason; updates public lifecycle state |
+| `GET /v1/events` | Website lifecycle events |
+| `GET /v1/certificates/events` | Lifecycle events for authorized machine clients |
+| `GET /health` | Process/dependency state; no certificate creation or model call |
 
-The mTLS listener is **inside the App Service host**. This demo does not expose
-a production external mTLS ingress or MCP server. The token maintenance route
-is also called over loopback HTTP by the co-located runtime. An external
-deployment must use HTTPS and a separately designed gateway/network boundary.
-See the [complete OpenAPI contract](openapi.yaml).
+A record contains `certificateId`, `status`, `subject`, `issuer`,
+`thumbprintSha256`, `certificatePem`, `chainPem`, `notBefore`, `notAfter`,
+`owner: {name,useCase,reference}`, and `metadata`.
 
-## Libraries used in the running application
+Events contain `timestamp`, `eventType`, `certificateId`, `ownerReference`,
+and `detail`. A subject alternative name (**SAN**) is a name carried inside
+the certificate; it is not an application permission.
 
-| Library / platform | Version / API | Use |
-|---|---|---|
-| .NET / ASP.NET Core | `net10.0` | Kestrel, HttpClient, TLS, JSON, hosting, rate limiting, cookie sessions |
-| Azure.Identity | `1.17.1` | `ManagedIdentityCredential` in Azure, `AzureCliCredential` for local operator-backed development; Azure.Core `TokenCredential` and `TokenRequestContext` |
-| Microsoft.AspNetCore.Authentication.JwtBearer | `10.0.0` | Bearer authentication, issuer/audience/signature/lifetime validation and OIDC metadata handling |
-| Microsoft.IdentityModel / System.IdentityModel.Tokens.Jwt | Transitive dependencies locked by NuGet restore | `JwtSecurityToken`, `JwtSecurityTokenHandler`, `X509SigningCredentials`; signs the blueprint assertion and validates JWTs |
-| System.Security.Cryptography | .NET runtime | `RSA.Create(2048)`, `CertificateRequest`, signed CSR verification, SAN/EKU extensions, SHA-256 fingerprints |
-| System.Security.Cryptography.X509Certificates | .NET runtime | `X509Certificate2`, `X509Chain`, `CopyWithPrivateKey`, encrypted PKCS#12/PFX export/load, custom CA trust |
-| System.Net.Http / System.Net.Security | .NET runtime | Raw REST requests, form-urlencoded token exchange, client certificates and server-certificate validation |
-| ASP.NET Core Data Protection | ASP.NET shared framework | Protects shared-password website session keys; not the agent's certificate store |
-| Azure.Monitor.OpenTelemetry.Exporter | `1.4.0` | Sends only this app's named request traces to Application Insights, using the hosting managed identity |
-| OpenTelemetry | `1.12.0`, transitive dependency | Creates a linked record for the agent run and each completed flow; no automatic HTTP or model-content collection |
+### Example enrollment body
 
-Graph and Foundry calls use **HttpClient REST**, not Microsoft.Graph,
-Azure.AI.Projects, Azure.AI.Agents or an OpenAI SDK. Workload token exchange is
-explicit REST plus JWT signing, **not MSAL**, Microsoft.Identity.Web or
-Microsoft Agent 365 SDK. There is **no EJBCA SDK** in this implementation.
-Node.js and the frontend packages build/test static pages; they do not
-perform certificate authentication in visitors' browsers.
+The browser accepts a pasted CSR. It never uploads a private key.
 
-## Lifecycle, ownership and production responsibilities
+```json
+{
+  "csrBase64": "<base64 of signed PKCS#10 public request>",
+  "subject": "CN=stock-service-01",
+  "san": ["URI:urn:demo:stock-service-01"],
+  "owner": {
+    "name": "Stock service",
+    "useCase": "service",
+    "reference": "stock-service-01"
+  },
+  "policy": {
+    "template": "ClientAuthentication",
+    "keyType": "RSA",
+    "keyLength": 2048,
+    "validityDays": 30,
+    "exportablePrivateKey": false
+  },
+  "metadata": {"environment": "azure-demo"}
+}
+```
 
-| Responsibility | This demonstration | Production integration work |
-|---|---|---|
-| Certificate authority | In-process mock CA, real cryptographic issuance | Connect an EJBCA enrollment adapter; define certificate/end-entity profiles, issuer trust, issuance authorization and renewal policy |
-| Agent definition | Versioned Foundry prompt agent, bounded tool | Application owner controls tool schemas, model behavior, deployment and evaluations |
-| Agent identity | Explicit real child-to-parent relationship and API role | Agent/blueprint owner manages sponsorship, approvals, least privilege and deprovisioning. The demo does not implement sponsor workflow |
-| Private-key custody | Runtime owns encrypted server PFX; no browser/model export | Separate secrets, hardware-backed/non-exportable keys and stronger tenant/worker isolation |
-| Authorization | Exact child and role for tokens; active inventory plus verified mapping for mTLS | Resource owners define per-agent and per-action policy; certificates do not automatically grant API rights |
-| Rotation / revocation | Explicit enrollment, verification, overlap, retirement, Graph read-back | Scheduled pre-expiry rotation, external CA revocation infrastructure, propagation monitoring and recovery runbooks |
-| Audit | Local lifecycle events, safe tool evidence and approved Azure Monitor request facts | Central immutable, per-actor audit and privacy/retention controls. Shared website login cannot attribute individual visitors |
+The service validates the signed CSR and policy. It cannot attach or export
+the consumer key because it never receives it. There are no `/demo`,
+`/foundry`, agent-management, or maintenance routes in this project.
 
-Already-issued bearer tokens may survive key removal until expiry. Direct mTLS
-checks local inventory on each call. There is no claim of general
-prompt-injection immunity: the runtime checks exactly one tool, one expected
-asset and normal resource authorization.
+## Agent application: Certificate Agent Lab
 
-Use the [HTML code tour](../code-tour.md) for build-extracted code and exact
-public source-line links, and [architecture maps](../architecture/diagram.md)
-for the trust boundaries. [Running costs](../cost/README.md) remain usage-based,
-not a guaranteed hard spending cap.
+The second .NET project, `backend/CertificateAgent`, has separate deployment
+modes for its portal, Foundry-hosted process, and remote target API. These are
+three deployment roles of one project, not three production projects. The purple
+portal uses these same-origin management routes. It never calls a local PKI
+agent route.
+
+The portal and target reuse the existing B1 App Service plan. The target host,
+`app-certagent-target-xdpj7n`, receives the hosted process's real mTLS connection.
+The browser stays on the purple portal and gets no client-certificate prompt.
+
+| Method and route | Meaning |
+|---|---|
+| `GET /v1/agent/status` | Report hosting, chosen workload identity, monthly attempts, and public credential state |
+| `POST /v1/agent/enroll` | Create key and CSR inside the hosted process; return a pending public credential |
+| `POST /v1/agent/{id}/register` | Register that exact public certificate on the chosen parent blueprint |
+| `POST /v1/agent/{id}/verify` | Obtain fresh child-token access and verify target acceptance |
+| `POST /v1/agent/{id}/renew` | Create a replacement key/CSR; register and verify it before retiring the old one |
+| `POST /v1/agent/{id}/retire` | Stop the old public record and target mapping; remove its parent credential |
+| `POST /v1/agent/run` | Run the approved tool for `both`, `token`, or `mtls` |
+| `GET /v1/monitor/status` | Logging setup, approved fields, and local prepared rows |
+| `GET /v1/monitor/logs` | Fixed safe cloud query; no caller-written query |
+| `GET /health` | Process state without paid model work |
+
+Management POST bodies are `{}`. A run body is:
+
+```json
+{"certificateId":"<selected public ID>","assetId":"P-103","flow":"both"}
+```
+
+Status includes `enabled`, `hostingStatus: active|blocked|not-deployed`,
+`hostingMode: foundry-hosted-agent-framework`, `projectEndpoint`, `agentName`,
+`agentVersion`, `agentIdentityId`, `agentIdentityBlueprintId`, `pkiUrl`,
+`monthlyCallLimit`, `monthlyCallAttempts`, and `credentials`.
+
+Each credential has `certificateId`, `graphKeyId`, `registration`, and a nested
+generic public `record`. An ID or pending state is not proof of registration.
+The browser uses only a verified, active, in-date credential as the default.
+
+### Run response and trace links
+
+The response contains model `answer`, `tool`, `runtime`, and optional `usage`.
+`runtime` names the hosting mode, agent, and version.
+
+`tool` contains the selected certificate and chosen workload identity IDs.
+Its `token` and `mtls` objects each contain the returned `statusCode`, `stage`,
+`traceId`, `spanId`, and `azureMonitorUrl`. A skipped flow may be null.
+`tool.monitoring` contains whole-run trace information.
+`simulatedMaintenanceData` labels made-up maintenance content.
+
+The frontend separates access evidence from model text. It shows
+**Open Flow A in Azure Monitor** and **Open Flow B in Azure Monitor** only
+when the step returns a trace ID and a safe Azure portal URL. It never creates
+a successful result, trace ID, or portal query in the browser.
+
+Status zero means no HTTP response. Missing evidence is not success.
+Azure sign-in and workspace read permissions are required; cloud ingestion
+can take minutes. A trace ID alone is not proof that Azure stored the record.
+
+## Three identities, not one
+
+1. **Visitor:** the shared operator-provided website password opens each host
+   independently. Host-only cookies are not workload credentials.
+2. **Hosted platform identity:** `DefaultAzureCredential` uses the Azure-managed
+   runtime identity for the model, PKI API, Key Vault, Graph, and logs.
+   The platform-generated blueprint credential stays platform-managed.
+3. **Chosen certificate workload:** the demo explicitly assigns an existing
+   user-owned parent blueprint and child Agent ID. The owner registers its
+   own public certificate there. That key proves T1/T2 and remote mTLS access.
+   It does not replace or export Foundry's platform credentials.
+
+The PKI machine API checks its configured audience and the relevant service
+role: runtime `Certificates.Manage` or target `Certificates.Read`.
+The maintenance token API checks the child token and `Maintenance.Execute`.
+Neither accepts a website cookie in place of its workload proof.
+
+## Libraries and remote interfaces
+
+This table states what each integration proves and what it does not.
+
+| Interface | Role and boundary |
+|---|---|
+| .NET `System.Security.Cryptography` and X.509 APIs | Hosted key/CSR creation; separate CA public-request signing and validation |
+| .NET Microsoft Agent Framework in `FrameworkReasoner.cs` | `.AsAIAgent` creates the tool-enabled agent; `.RunAsync` executes it in the hosted process |
+| Foundry Agent Service Invocations 2.0 | Portal forwards bounded commands to the configured .NET 10 hosted code, not a prompt-only proxy |
+| `Azure.Identity.DefaultAzureCredential` | Platform access without an Azure password in code; not the certificate workload child |
+| Key Vault secret API | Protected PFX state in one exact agent-owned secret; new public-network/Entra-RBAC vault; no session-file keys |
+| Microsoft Graph blueprint credentials | Public-key registration, read-back, and removal owned by the agent app |
+| Entra OAuth token endpoints | Certificate assertion to T1; child exchange to T2 for the maintenance API |
+| Remote maintenance token endpoint | Checks Entra token signature, issuer, audience, dates, child, and role |
+| `CertificateTransport.cs` and target App Service TLS endpoint | `HttpClientHandler.ClientCertificates` performs the real network handshake, followed by strict chain/inventory/mapping checks |
+| OpenTelemetry and Azure Monitor exporter | Only `CertificateAgent.SafeRequests` custom safe spans; service `certificate-agent-runtime`; no framework, HTTP/body, or general `ILogger` export |
+| Azure Monitor query link / Logs API | Direct per-flow portal investigation and fixed safe cloud read-back |
+
+The mock CA is not an EJBCA SDK adapter. A future enterprise CA adapter must
+preserve the public-CSR/private-owner boundary.
+
+The hosted process cannot reach the old private vault. Its new Key Vault
+uses a public endpoint with Entra role-based authorization. This is a
+[private-network gap](../architecture/azure-services.md#network-and-operations-limits),
+not anonymous secret access. The hosted deployment and live flow evidence
+remain under verification at the 3 December 2026 checkpoint.
+
+The canonical cloud-row query filters `AppRoleName` to
+`certificate-agent-runtime`, excluding historical monolith traces.
+Per-flow portal links currently compare raw dependency `Id` to the returned
+16-character span ID. The SDK's stored ID format and each link's live query
+result still need verification. Link construction is not ingestion proof.
+
+Official references: [Agent Framework](https://learn.microsoft.com/agent-framework/),
+[Foundry hosted agents](https://learn.microsoft.com/azure/ai-foundry/agents/concepts/hosted-agents),
+[Entra Agent ID](https://learn.microsoft.com/entra/agent-id/),
+[Graph](https://learn.microsoft.com/graph/overview),
+[App Service client certificates](https://learn.microsoft.com/azure/app-service/app-service-web-configure-tls-mutual-auth),
+and [Azure Monitor OpenTelemetry](https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-enable).

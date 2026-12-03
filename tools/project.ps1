@@ -2,7 +2,9 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [ValidateSet("dev", "test", "lint", "deploy")]
-    [string]$Command
+    [string]$Command,
+    [ValidateSet('issuer','agent')][string]$Component = 'issuer',
+    [switch]$SkipWebBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,9 +16,18 @@ Push-Location $repositoryRoot
 try {
     switch ($Command) {
         "dev" {
-            node .\frontend\build.mjs
-            if ($LASTEXITCODE -ne 0) { throw "The web build failed." }
-            dotnet run --project $apiProject
+            if (-not $SkipWebBuild) {
+                node .\frontend\build.mjs
+                if ($LASTEXITCODE -ne 0) { throw "The web build failed." }
+            }
+            if ($Component -eq 'agent') {
+                $env:AZURE_DEV_USER_AGENT = 'microsoft_foundry_skill'
+                $azd = if (Test-Path '.artifacts\azd-1.40.1\azd-windows-amd64.exe') { '.\.artifacts\azd-1.40.1\azd-windows-amd64.exe' } else { 'azd' }
+                if (Test-Path '.artifacts\azd-personal-config\config.json') { $env:AZD_CONFIG_DIR = Join-Path $repositoryRoot '.artifacts\azd-personal-config' }
+                & $azd ai agent run certificate-agent --no-client --port 8090
+            } else {
+                dotnet run --project $apiProject
+            }
             if ($LASTEXITCODE -ne 0) {
                 throw "The API stopped with exit code $LASTEXITCODE."
             }
@@ -50,7 +61,7 @@ try {
             }
         }
         "deploy" {
-            & .\tools\deploy-web.ps1 -EnableDemo
+            & .\tools\deploy-split.ps1 -DeployHosted
         }
     }
 }

@@ -9,7 +9,7 @@ export async function showMonitor(doc, { api, escapeHtml: esc, formatDate }) {
     <p><strong>Not saved in this request log:</strong> ${status.excluded.map(esc).join(', ')}.</p>
     <p>The logger never receives these excluded values. It does not collect them and then try to hide them.</p>
     <p><a href="/reference/docs/telemetry/events.html">How the log works and how to check it</a> ·
-    <a href="/foundry">Run an agent check</a></p></section>
+    <a href="/">Run an agent check</a></p></section>
     <section class="card"><h2>Records read back from Azure Monitor</h2>
     <p id="monitor-state" role="status">${status.enabled ? 'Logging is enabled. Read the cloud records below.' : 'Azure logging is off here. No cloud delivery is claimed.'}</p>
     <p>This view uses a fixed read-only query. It shows the latest 50 safe rows from the last 24 hours.</p>

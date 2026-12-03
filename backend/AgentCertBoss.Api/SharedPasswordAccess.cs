@@ -15,16 +15,27 @@ public sealed class SharedPasswordAccess
     public const string Scheme = "SharedPassword";
     private readonly byte[] _passwordHash;
     private readonly string _version;
+    private readonly string _applicationName;
+    private readonly string _description;
 
-    public SharedPasswordAccess(string password)
+    public SharedPasswordAccess(
+        string password,
+        string applicationName = "AgentCertBoss",
+        string description = "Certificate lifecycle demo")
     {
         if (password.Length < 24 || password.StartsWith("@Microsoft.KeyVault(", StringComparison.Ordinal))
         {
             throw new InvalidOperationException("Shared access requires a resolved CERT_SHARED_PASSWORD of at least 24 characters.");
         }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(applicationName, "^[a-zA-Z0-9.-]{1,64}$"))
+        {
+            throw new ArgumentException("Use a short application name with letters, digits, dots, or hyphens.", nameof(applicationName));
+        }
 
         _passwordHash = SHA256.HashData(Encoding.UTF8.GetBytes(password));
         _version = Convert.ToHexString(_passwordHash);
+        _applicationName = applicationName;
+        _description = description;
     }
 
     public bool Verify(string password) =>
@@ -33,17 +44,17 @@ public sealed class SharedPasswordAccess
     public void Configure(WebApplicationBuilder builder, string dataDirectory)
     {
         builder.Services.AddDataProtection()
-            .SetApplicationName("AgentCertBoss")
+            .SetApplicationName(_applicationName)
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "session-keys")));
         builder.Services.AddAntiforgery(options =>
         {
-            options.Cookie.Name = "__Host-AgentCertBoss.Antiforgery";
+            options.Cookie.Name = $"__Host-{_applicationName}.Antiforgery";
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Strict;
         });
         builder.Services.AddAuthentication().AddCookie(Scheme, options =>
         {
-            options.Cookie.Name = "__Host-AgentCertBoss.Session";
+            options.Cookie.Name = $"__Host-{_applicationName}.Session";
             options.Cookie.HttpOnly = true;
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             options.Cookie.SameSite = SameSiteMode.Strict;
@@ -61,14 +72,13 @@ public sealed class SharedPasswordAccess
         });
     }
 
-    public void Use(WebApplication app, int mtlsPort)
+    public void Use(WebApplication app, Func<HttpContext, bool>? allowMachineRequest = null)
     {
         app.Use(async (context, next) =>
         {
             var path = context.Request.Path;
-            // Workload routes use their own authentication, never the shared browser password.
-            if (context.Connection.LocalPort == mtlsPort && path == "/maintenance/actions-mtls" ||
-                path == "/maintenance/actions" && context.User.Identity?.IsAuthenticated == true ||
+            // The caller must fully check a machine token before granting this exception.
+            if (allowMachineRequest?.Invoke(context) == true ||
                 path == "/login" || path == "/styles.css" || path == "/icon.svg")
             {
                 await next();
@@ -78,12 +88,13 @@ public sealed class SharedPasswordAccess
             var session = await context.AuthenticateAsync(Scheme);
             if (session.Succeeded)
             {
+                context.User = session.Principal!;
                 await next();
                 return;
             }
 
             if (context.Request.Method is "GET" or "HEAD" &&
-                !path.StartsWithSegments("/v1") && !path.StartsWithSegments("/maintenance") && path != "/health")
+                !path.StartsWithSegments("/v1") && !path.StartsWithSegments("/health"))
             {
                 context.Response.Redirect("/login");
             }
@@ -101,7 +112,7 @@ public sealed class SharedPasswordAccess
         {
             if (!await antiforgery.IsRequestValidAsync(context))
             {
-                logger.LogWarning("Rejected demo login with an invalid antiforgery token.");
+                logger.LogWarning("Rejected sign-in with an invalid antiforgery token.");
                 return Results.BadRequest(new ApiError("invalid_form", "Reload the sign-in page and try again.", context.TraceIdentifier));
             }
 
@@ -109,7 +120,7 @@ public sealed class SharedPasswordAccess
             var password = form["password"].ToString();
             if (password.Length > 1024 || !Verify(password))
             {
-                logger.LogWarning("Rejected demo login with an incorrect shared password.");
+                logger.LogWarning("Rejected sign-in with an incorrect shared password.");
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Form(context, antiforgery, false, "That password is not correct. Try again.");
             }
@@ -133,7 +144,7 @@ public sealed class SharedPasswordAccess
         });
     }
 
-    private static IResult Form(HttpContext context, IAntiforgery antiforgery, bool logout, string? error = null)
+    private IResult Form(HttpContext context, IAntiforgery antiforgery, bool logout, string? error = null)
     {
         var tokens = antiforgery.GetAndStoreTokens(context);
         var heading = logout ? "Sign out" : "Open the demo";
@@ -142,13 +153,15 @@ public sealed class SharedPasswordAccess
             <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required autofocus>
             """;
         var message = error is null ? "" : $"<p role=\"alert\">{HtmlEncoder.Default.Encode(error)}</p>";
+        var applicationName = HtmlEncoder.Default.Encode(_applicationName);
+        var description = HtmlEncoder.Default.Encode(_description);
         return Results.Content($"""
             <!doctype html>
             <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>{heading} | AgentCertBoss</title><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/icon.svg"></head>
-            <body><header><a class="brand" href="/">AgentCertBoss</a></header>
-            <main class="login"><section class="card"><p class="eyebrow">Certificate lifecycle demo</p><h1>{heading}</h1>
-            <p>This is a shared demo, not a production certificate service. Anyone with the password can change or reset demo certificates. Do not enter real identities or confidential data.</p>
+            <title>{heading} | {applicationName}</title><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/icon.svg"></head>
+            <body><header><a class="brand" href="/">{applicationName}</a></header>
+            <main class="login"><section class="card"><p class="eyebrow">{description}</p><h1>{heading}</h1>
+            <p>This is a shared demo. Anyone with the password can use its browser features. Do not enter real identities or confidential data.</p>
             {message}<form method="post" action="/{(logout ? "logout" : "login")}">
             <input type="hidden" name="{WebUtility.HtmlEncode(tokens.FormFieldName)}" value="{WebUtility.HtmlEncode(tokens.RequestToken)}">
             {field}<p><button type="submit">{(logout ? "Sign out" : "Enter demo")}</button></p></form>

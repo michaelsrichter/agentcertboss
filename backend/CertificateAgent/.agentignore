@@ -1,0 +1,9 @@
+bin/
+obj/
+Properties/
+appsettings.Development.json
+.env*
+*.pfx
+*.key
+*.pem
+*.user

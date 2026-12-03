@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { showMonitor } from '../src/monitor.mjs';
+import { showMonitor } from '../agent/monitor.mjs';
 import { escapeHtml, formatDate } from '../src/app.mjs';
 
 async function setup(enabled = true, logs = { queriedAt: '2026-12-03', rows: [] }) {

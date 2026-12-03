@@ -2,6 +2,7 @@ import { readdir, readFile, mkdir, writeFile, copyFile, rm } from 'node:fs/promi
 import path from 'node:path';
 import { Marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
+import { renderBuild } from './shared/common.mjs';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -145,15 +146,21 @@ export async function generateDocs({ docsRoot, target, shell, build }) {
     for (const match of snippets) {
       const spec = JSON.parse(match[1]);
       const allowed = new Set([
-        'backend/AgentCertBoss.Api/FoundryRuntime.cs',
-        'backend/AgentCertBoss.Api/AgentCertificateClient.cs',
-        'backend/AgentCertBoss.Api/FoundryAgentClient.cs',
+        'backend/CertificateAgent/Program.cs',
+        'backend/CertificateAgent/AgentWorkload.cs',
+        'backend/CertificateAgent/AgentCertificateClient.cs',
+        'backend/CertificateAgent/PkiClient.cs',
+        'backend/CertificateAgent/CredentialVault.cs',
+        'backend/CertificateAgent/RequestTelemetry.cs',
+        'backend/CertificateAgent/MonitorReader.cs',
+        'backend/CertificateAgent/MaintenanceApi.cs',
+        'backend/CertificateAgent/TraceLinks.cs',
+        'backend/CertificateAgent/FrameworkReasoner.cs',
+        'backend/CertificateAgent/CertificateTransport.cs',
         'backend/AgentCertBoss.Api/CertificateService.cs',
         'backend/AgentCertBoss.Api/CertificateAuthority.cs',
         'backend/AgentCertBoss.Api/Program.cs',
         'backend/AgentCertBoss.Api/SharedPasswordAccess.cs',
-        'backend/AgentCertBoss.Api/RequestTelemetry.cs',
-        'backend/AgentCertBoss.Api/MonitorReader.cs',
         'tools/foundry-operator.ps1'
       ]);
       if (!allowed.has(spec.file) || !Number.isInteger(spec.lines) || spec.lines < 1 || spec.lines > 24 ||
@@ -177,11 +184,17 @@ export async function generateDocs({ docsRoot, target, shell, build }) {
   const nav = `<nav aria-label="Documentation pages">${[...new Set(items.map(item => item.group))].map(group =>
     `<details open><summary>${escapeHtml(group === 'adr' ? 'Design decisions' : group)}</summary><ul>${items.filter(item => item.group === group).map(item =>
       `<li><a href="${publicPath(item.file)}">${escapeHtml(item.title)}</a></li>`).join('')}</ul></details>`).join('')}</nav>`;
-  const footer = shell.match(/<footer>[\s\S]*?<\/footer>/)?.[0];
+  const app = shell.match(/data-app="([^"]+)"/)?.[1] || 'certboss';
+  // The selected app shell owns every footer word, not just its brand name.
+  // Read that source directly so a reused docs template cannot mix products.
+  const appShell = await readFile(new URL(app === 'certagent' ? './agent/index.html' : './src/index.html', import.meta.url), 'utf8');
+  const footer = appShell.match(/<footer>[\s\S]*?<\/footer>/)?.[0];
   if (!footer) throw new Error('Shared app footer was not found.');
-  const stampedFooter = footer.replace(/<p id="build">[\s\S]*?<\/p>/,
-    `<p id="build">${escapeHtml(build.revision)} | ${escapeHtml(build.message)} | Built ${escapeHtml(build.builtAt)}. Content current as of that build.</p>`);
-  const page = (title, body, toc = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} | Agent Cert Boss docs</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/reference/docs.css"><script type="module" src="/reference/docs-ui.mjs"></script></head><body><a class="skip" href="#main">Skip to content</a><header><a class="brand" href="/">Agent Cert Boss <small>DOCUMENTATION</small></a><nav aria-label="Main navigation"><a href="/">PKI console</a><a href="/foundry">Agent workspace</a><a href="/agent">Scripted mTLS lab</a><a href="/reference">Documentation</a><a href="/status">Health</a></nav><button id="theme" class="secondary" type="button">Dark mode</button><a href="/logout">Sign out</a></header><div class="notice"><strong>For demo purposes only</strong><span>Technical reference. Mock components and live checks are labeled separately.</span></div><div class="docs-layout"><aside class="docs-sidebar"><a href="/reference/docs/index.html">All documentation</a>${nav}</aside><main id="main" class="docs-main" tabindex="-1"><p class="eyebrow">Technical reference</p>${toc}${body}</main></div>${stampedFooter}</body></html>`;
+  const stampedFooter = footer.replace(/<p id="build">[\s\S]*?<\/p>/, `<p id="build">${renderBuild(build)}</p>`);
+  const header = shell.match(/<header>[\s\S]*?<\/header>/)?.[0];
+  if (!header) throw new Error('Shared app header was not found.');
+  const brand = app === 'certagent' ? 'Certificate Agent Lab' : 'Agent Cert Boss';
+  const page = (title, body, toc = '') => `<!doctype html><html lang="en" data-app="${escapeHtml(app)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} | ${brand} docs</title><script src="/shared/theme.js"></script><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/reference/docs.css"><script type="module" src="/reference/docs-ui.mjs"></script></head><body><a class="skip" href="#main">Skip to content</a>${header}<div class="notice"><strong>For demo purposes only</strong><span>Technical reference. Design, reported state, and observed runs are labeled separately.</span></div><div class="docs-layout"><aside class="docs-sidebar"><a href="/reference/docs/index.html">All documentation</a>${nav}</aside><main id="main" class="docs-main" tabindex="-1"><p class="eyebrow">Technical reference</p>${toc}${body}</main></div>${stampedFooter}</body></html>`;
   for (const item of items) {
     const diagrams = [];
     const rendered = renderMarkdown(item.source, { file: item.file, files, diagrams });

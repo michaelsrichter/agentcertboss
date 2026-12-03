@@ -39,6 +39,8 @@ jobs:
             echo "No infra/main.bicep — skipping."
           fi
           az bicep build --file infra/web-demo/main.bicep --stdout > /dev/null
+          az bicep build --file infra/web-demo/split-apps.bicep --stdout > /dev/null
+          az bicep build --file infra/hosted-agent/main.bicep --stdout > /dev/null
 
   secret-scan:
     runs-on: ubuntu-latest

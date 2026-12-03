@@ -44,20 +44,20 @@ The linked pages explain each check and its limits.
 |---|---|---|
 | Azure deployment | ✅ | Personal Richter Cloud 150Credit; Central US website and East US 2 dedicated Foundry. See [readiness](operations/azure-readiness.md). |
 | Bicep | ✅ | B1 App Service, private vault networking, dedicated Foundry, monitoring and budget provisioned. |
-| Managed Identity | ✅ | Both private Key Vault password references resolve with the site's identity. |
-| Private Link | ✅ | Vault public access disabled; private endpoint, DNS and B1 outbound VNet integration provisioned. |
+| Managed Identity | ✅ | Separate runtime, portal and target identities; exact API roles and secret-scoped agent storage access. |
+| Private Link | ⚠️ | The issuer password vault remains private. The hosted agent's new vault, Foundry, Monitor and public demo APIs use Entra-protected HTTPS. See [the network gap](security/secrets.md). |
 | No private keys in source | ✅ | Local PFX files are stored outside the repository and ignored by Git. |
-| No personal contact details | ✅ | The API requires sponsor aliases and rejects email addresses. |
+| No personal contact details | ✅ | Generic owner aliases and fixed metadata; no customer or workplace evidence in public content. |
 | Backend line coverage of at least 70% | ✅ | CI enforces the line coverage threshold. |
 | Frontend line coverage of at least 60% | ✅ | UI interaction tests enforce the threshold; no AI service calls in tests. |
-| Real local mutual TLS | ✅ | Allow, rotation overlap, retirement denial, and reset verified. |
+| Network mutual TLS | ⚠️ | New remote target replaces the former loopback lab. Require fresh hosted allow/denial evidence for each release. |
 | Served documentation | ✅ | Every Markdown page is built into navigable HTML. Four color SVG maps, tables, source-extracted code tour and cost pages support mobile and dark mode. |
 | Release stamp and footer | ✅ | Shared build date/revision, personal public repository link and exact source-line links in the HTML code tour. |
-| Real Foundry prompt agent | ✅ | Dedicated project and agent/version; real model invocation requested the bounded maintenance function. |
+| Real Foundry hosted .NET agent | ✅ | Invocations 2.0 code deployment; Microsoft Agent Framework runs the tool inside Foundry. No prompt-agent fallback. |
 | Real Entra Agent ID | ✅ | Graph confirms specialized child identity, real parent blueprint and ownership. |
 | Blueprint certificate registration | ✅ | Public bytes read back from Graph; actual child-token API and same-certificate mTLS returned HTTP 200. |
-| Certificate lifecycle | ⚠️ | Automatic registration, overlap and removal use the documented credential-only PATCH. No unattended expiry scheduler; all-expired recovery needs explicit operator registration and verification. |
-| Per-IP rate limit | ✅ | The API allows up to 60 requests per minute per source IP. |
+| Certificate lifecycle | ⚠️ | Explicit enroll/register/verify/renew/retire. No unattended expiry scheduler or distributed writer lock. |
+| Request limits | ✅ | Login and API limits are enforced. The hosted check allowance counts failed model attempts too. |
 | Public source release | ✅ | Reviewed MIT snapshot at [michaelsrichter/agentcertboss](https://github.com/michaelsrichter/agentcertboss); secrets, local state and workplace evidence excluded. See [ADR 0008](adr/0008-public-source-license.md). |
 
 ## Decisions
@@ -67,6 +67,7 @@ The linked pages explain each check and its limits.
 | [0007](adr/0007-dotnet-direct-mtls.md) | Use .NET to terminate mTLS at the API. |
 | [0008](adr/0008-public-source-license.md) | Historical template publication decision and current MIT license clarification. |
 | [0009](adr/0009-foundry-managed-prompt.md) | Managed Foundry prompt agent, bounded protocol adapter and newer Agent ID object model. |
+| [0011](adr/0011-two-project-boundary.md) | Current two-project boundary and real hosted .NET agent; supersedes the unified prompt-agent design. |
 
 Older inherited template ADRs are historical context; current implementation
 and active limitations are described above and in [known issues](operations/known-issues.md).

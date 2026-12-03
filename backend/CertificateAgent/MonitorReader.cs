@@ -3,14 +3,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Azure.Core;
 
-namespace AgentCertBoss.Api;
+namespace CertificateAgent;
 
 public sealed class MonitorReader(RequestTelemetry telemetry, HttpClient client, string? workspaceId,
     TokenCredential? credential = null)
 {
     public const string Query = """
         AppDependencies
-        | where TimeGenerated > ago(24h) and AppRoleName == "agentcertboss-runtime"
+        | where TimeGenerated > ago(24h) and AppRoleName == "certificate-agent-runtime"
         | where tostring(Properties["demo.event"]) in ("agent_request", "access_check")
         | project ['time']=TimeGenerated, traceId=OperationId,
             step=tostring(Properties["demo.event"]), flow=tostring(Properties["demo.flow"]),

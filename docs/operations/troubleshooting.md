@@ -1,43 +1,27 @@
 # Troubleshooting
 
-Find the symptom in the left column, then follow the check on the right.
-Do not repeat a failed credential update until you know which keys Graph holds.
+Start with the exact returned stage, status and trace ID. Do not turn on raw
+request, token, certificate or model-content logging.
 
-**Terms used in the table:** An application programming interface (API) handles
-software requests. A certificate authority (CA) signs certificates. A Personal
-Information Exchange (PFX) file holds a certificate and private key. Pattern A
-uses an Entra access token; Pattern B uses mutual Transport Layer Security
-(mTLS), which checks certificates on both sides of a secure connection.
-Microsoft Graph manages directory records. Azure Resource Manager (ARM)
-creates Azure resources. A managed identity is an Azure-managed identity
-used by the server. UTC means Coordinated Universal Time.
-
-**Reading errors:** An audience is the API a token is meant for. A fingerprint
-or thumbprint identifies one certificate. Propagation means a change takes time
-to reach all service copies. Reconciliation means reading the actual keys and
-repairing a pending change. Bounded retries stop after a fixed limit.
-
-| Problem | Check |
+| Symptom | Check |
 |---|---|
-| API does not start | Set `CERT_CA_PASSWORD` in the shell and confirm that ports 8088 and 8443 are free. |
-| Certificate files are missing | Check the user's local application data folder or the configured `CERT_DATA_DIR`. |
-| PFX creation fails | Set `AGENT_CERT_PFX_PASSWORD` and confirm that `CERT_STATE_DIR` points outside the repository. |
-| Pattern A returns 503 | Set the Entra tenant, API audience, and allowed agent ID. |
-| Pattern B returns 503 | Set the allowed agent ID, blueprint ID, and certificate thumbprint. |
-| Pattern B returns 403 | Check the client certificate's chain, expiry, inventory status, and all three configured identity values. |
-| Source publication status | The MIT source is public at `michaelsrichter/agentcertboss`. Private state and earlier private history are not published. |
-| Graph says `CredentialUntrustedIssuerAsPerAppPolicy` | The demo CA is not approved by corporate issuer policy. Stop and use the compliant recovery plan in known issues; do not weaken policy. |
-| Foundry says the project does not exist just after ARM creation/update | Wait for data-plane propagation with bounded readiness retries. Do not recreate the project or adopt another agent by name. |
-| Foundry call returns 403 | Verify the website managed identity has Foundry User access on the dedicated project. This is separate from the child's maintenance API role. |
-| Foundry runtime reports pending registration | A proposed key ID is not a Graph credential. Check public certificate read-back and actual token/API verification. |
-| Live token acquisition fails | Verify issuer trust, Graph credential, certificate dates, blueprint/child relationship, correct `fmi_path`, API audience and narrow role assignment. |
-| New key appears after a failed rotation | It may be persisted as pending. Reconcile the exact certificate/key ID before retrying; do not overwrite other Graph keys. |
-| Retirement returns a Graph error | Local mTLS is stopped but Graph removal is pending. Reconcile removal; do not describe the operation as fully successful. |
-| Automatic Graph key write returns 403 | Check the hosting identity's exact credential-only grant and audience using the read-only diagnostics. The active implementation uses documented blueprint PATCH, not the historically rejected key actions. Retry the exact pending key after resolving authorization; do not broaden permissions blindly. |
-| Graph write succeeds but read-back conflicts | Allow bounded read-only convergence, check actual public-key state before retrying, and stop concurrent owner/controller mutations. Do not repeat an uncertain write blindly. |
-| Foundry monthly allowance is exhausted | HTTP 429 `foundry_monthly_limit` counts paid attempts including failures; UTC month rollover resets it. Do not delete the usage file to evade the cost control. |
-| App Service returns 500 during rollout | Check container startup and application logs, wait for actual readiness and test login again. ZIP upload success is not runtime readiness. |
-| Old `verified` certificate fails both flows | Check `notAfter`. Verification is past evidence, not a new expiry check. If all records are inactive, follow the guarded recovery steps in known issues. |
-| No HTTP status for mutual TLS | The certificate handshake may have failed before an HTTP request was sent. Do not read this as HTTP 200 or an API-level 403. |
-| No cloud request rows | Check logging is enabled, the managed identity's scoped publisher/reader roles, workspace cap, and service health. Wait a few minutes. Local events do not prove cloud delivery. |
-| nuget.org restore fails with TLS `HandshakeFailure` | This machine's direct connection failed. Restore the same public package from Microsoft's public `dotnet-public` feed. Do not disable TLS checks. Exporter 1.4.0 is compatible with the existing Azure.Identity dependency; exporter 1.10.0 requires a separate identity-library migration. |
+| Cannot sign in | Use the correct portal and shared password. Cookies are not shared across hosts. Reload the form after an antiforgery error. |
+| Generic PKI machine 401 | Token issuer, audience and expiry. V2 audience is the bare API client-ID GUID; request `api://GUID/.default`. |
+| Generic PKI machine 403 | Exact caller object ID and `Certificates.Manage` or read-only `Certificates.Read`. A read token cannot mutate. |
+| Hosted endpoint 500 | Read that Foundry session's logs. An active version does not prove a valid runtime configuration. |
+| Missing telemetry destination | Use `CERTAGENT_MONITOR_CONNECTION_STRING`; Foundry can override the reserved Application Insights variable. |
+| Agent key storage 403 | Check the actual hosted instance principal's exact-secret role and the agent vault network path. |
+| Entra token 401 | Check current certificate dates, assigned user-owned blueprint public key, child linkage and propagation. |
+| Token API 403 | The token must contain the exact configured child `oid` and `Maintenance.Execute`. |
+| mTLS no HTTP response | The network/TLS handshake failed. This is not an API status or success. |
+| mTLS API 403 | Check CA chain, client-auth usage, current public inventory and exact verified mapping at the target. |
+| Registration uncertain | Reconcile the same pending key; preserve the complete Graph key collection. Do not issue replacements blindly. |
+| Monitor table empty | Allow ingestion delay, then verify export identity, destination and fixed query. Local prepared events are not storage proof. |
+| Monitor link opens a sign-in/error | Azure sign-in and workspace read access are separate from the demo password. Check the returned trace/span query, not a generic dashboard. |
+| Old code after ZIP | Stop/deploy/start. A running .NET worker must not read replaced assemblies. Verify the source stamp. |
+| azd cannot access personal subscription | Azure CLI and azd may use different accounts. Use an isolated, supported CLI-auth configuration or sign into the intended account manually. |
+| NuGet restore fails TLS | The checked-in `NuGet.config` uses Microsoft's public mirror. Do not suppress version-downgrade errors. |
+
+For hosted logs, use `azd ai agent show`, then `azd ai agent monitor` with the
+actual session ID. Do not paste access tokens or environment secrets into an
+issue, screenshot or public repository.

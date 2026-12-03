@@ -1,92 +1,87 @@
-# Authentication
+# Authentication across the two projects
 
-## Website access
+**Authentication** proves who is calling. **Authorization** decides what that
+caller may do. A certificate proves key ownership; its label cannot grant an
+API permission. An application programming interface (API) handles software
+requests.
 
-The hosted demo is publicly reachable over HTTPS but requires one shared
-password. Visitors need no Microsoft Entra or Azure account. Set
-`CERT_ACCESS_MODE=shared-password`; `CERT_SHARED_PASSWORD` must resolve to at
-least 24 characters. The deployment generates a random 32-byte password and
-stores it in private-only Key Vault. Managed identity reads it over Private
-Link. Unresolved or short passwords stop startup.
+## Two visitor sessions
 
-`/login` and its stylesheet/icon are public. All application views, reference
-documents, health, certificate-management and scripted-runtime APIs require
-a session. Login and logout use antiforgery tokens. Password checks compare
-fixed-size hashes in constant time. The cookie is encrypted/authenticated,
-Secure, HttpOnly and SameSite=Strict. Sessions expire after eight hours;
-changing the password and restarting invalidates existing sessions. The
-password is not put in URLs, browser storage, source or logs.
+The green certificate portal and purple agent portal each use the shared demo
+password. Their encrypted, Secure, HttpOnly, SameSite=Strict cookies have
+different names and stay on their own host. Visitors need no Microsoft account.
+Login and logout validate an antiforgery form token. Cross-origin writes are
+rejected. Password changes invalidate older sessions after restart.
 
-Ten login submissions per minute are allowed across the host. This deliberately
-does not trust spoofable forwarded-IP headers. Certificate routes retain their
-API limit. Browser mutations reject cross-origin requests. Only one worker is
-supported, and all password holders have the same demo permissions.
+Password holders share the demo state and can change certificates. Do not put
+real identities or confidential data in this demonstration.
 
-For local development, `CERT_ACCESS_MODE=local` is the default. Management
-routes have no user login and listen only on loopback; do not expose that mode
-to the internet. Shared-password remote binding requires App Service. EasyAuth
-is disabled for visitors; Azure administrative deployment still uses the
-operator's authorized identity in the selected subscription and tenant.
+## Generic certificate service
 
-## Agent identity patterns
+AgentCertBoss accepts only public certificate signing requests (CSRs). Its
+owners are generic services, devices or automation jobs. It has no model,
+Foundry endpoint, Agent ID, blueprint, maintenance permission or private client
+key.
 
-**Pattern A uses an access token.** The API validates signature, issuer,
-audience, expiry, `Maintenance.Execute` role and configured agent identity.
-Set `ENTRA_TENANT_ID`, `ENTRA_API_AUDIENCE`, `ENTRA_ALLOWED_AGENT_ID` and, if
-needed, `ENTRA_AGENT_ID_CLAIM`. This separate agent-token pattern is not
-website visitor sign-in. It returns HTTP 503 until configured. On the public
-HTTP listener a successfully authenticated workload token can reach only
-`/maintenance/actions` without a website session. Other management routes
-still require the shared-password cookie even if an Authorization header is
-present.
+Machine calls use a separate Entra API audience. Entra is Microsoft's identity
+service. The service validates token signature, issuer, audience and expiry.
+It also requires an exact configured caller object ID and one of these roles:
 
-**Pattern B uses mutual TLS.** The loopback HTTPS listener requires a client
-certificate signed by the demo authority. The API checks active inventory
-status, certificate thumbprint and identity mapping on every request. The
-scripted runtime may use only private keys it owns; matching metadata alone
-does not join that allowlist.
+| Caller | Permission |
+|---|---|
+| Hosted runtime | `Certificates.Manage`: issue, renew, read and retire |
+| Maintenance target identity | `Certificates.Read`: GET public issuer and records only |
+| Visitor cookie | Shared demonstration administration |
 
-`/maintenance/actions-mtls` may skip the browser session only on the distinct
-loopback TLS port. The same route over public HTTP cannot bypass login,
-even with forged localhost or Entra identity headers. App Service terminates
-public HTTPS; the demo's real mTLS handshake occurs inside the host.
+A read-only token cannot issue or retire a certificate. A machine token does
+not unlock browser pages, reference documents or health routes.
 
-## Real Foundry certificate association
+## Platform identity is not the certificate workload identity
 
-The Foundry prompt agent has a genuine, distinct Entra Agent ID and parent
-blueprint. The operator helper checks Graph object types and their parent
-relationship, registers only the public certificate and reads its bytes back.
-The private key remains in an encrypted runtime PFX. The runtime's
-registration check must obtain a fresh child Agent ID token and have the
-maintenance API accept it before marking a credential `verified`.
+Foundry creates a platform-managed blueprint and identity for the hosted
+runtime. `DefaultAzureCredential` obtains that identity's Azure tokens. The
+platform's hidden credentials are not exported or replaced.
 
-The fresh personal deployment passed initial registration, live child-token
-API authorization and same-certificate mTLS. The earlier FDPO issuer rejection
-is historical. Local metadata and a proposed Graph key ID are still not proof;
-an unverified credential cannot join the Foundry mTLS allowlist.
+This demonstration explicitly assigns a separate, user-owned Entra workload
+blueprint and child Agent ID to the certificate consumer. Only that blueprint
+gets the CA-issued public client certificate. The child has the existing
+`Maintenance.Execute` permission. This is the identity demonstrated in Flow A,
+not a claim that the platform's own blueprint authenticates with our certificate.
 
-The app uses its managed identity to invoke Foundry. Separately, its tool
-attempts certificate-signed blueprint authentication with `fmi_path`, then
-exchanges T1 for a child T2 token scoped to the maintenance API.
+## Flow A: certificate to Entra token
 
-Automatic Graph rotation/removal uses the hosting managed identity's bearer
-and the documented credential-only blueprint PATCH operation. Its explicit
-`AgentIdentityBlueprint.AddRemoveCreds.All` grant remains on that managed
-identity only. It is tenant-wide, not scoped to this blueprint; neither the
-blueprint principal nor child has this grant. Before writing, the runtime
-requires fresh certificate-backed child-token acquisition with another verified
-active credential and confirms its public key is registered. Graph does not
-require a proof JWT for this PATCH: the extra certificate check is a runtime
-precondition, not a directory boundary.
+The private key signs a short-lived assertion for the assigned parent
+blueprint. `fmi_path` selects the child. Entra returns T1; the child exchanges
+T1 for a maintenance access token, T2. The remote API validates signature,
+issuer, audience, expiry, exact child `oid` and `Maintenance.Execute`.
+No private key is in either token.
 
-The complete public-key collection is preserved and read back. `If-Match` is
-used only when Graph returns an ETag; without one, concurrent owner/controller
-writes are not safe. The single-worker gate does not provide distributed
-coordination. A stolen managed-identity token could manage credentials on other
-blueprints despite the fixed target in this application.
+## Flow B: real network mutual TLS
 
-Automatic overlap and removal were verified without broader permissions.
-See [the evidence](../operations/known-issues.md). Retirement fails closed
-locally and reports Graph failures explicitly. Already-issued
-tokens may remain valid until expiry; Graph changes also have propagation
-delay. See the [code tour](../code-tour.md).
+The hosted .NET process attaches the same certificate and private key to its
+HTTPS client. Mutual Transport Layer Security (mTLS) proves key ownership while
+the network connection opens. This is not a loopback call or a certificate
+copied into a header by the client.
+
+The separate target App Service terminates TLS and supplies the client
+certificate through its protected forwarding boundary. Direct public Kestrel
+access is not supported. The app independently checks certificate chain, dates,
+client-authentication usage, current public inventory and an exact verified
+public-key-to-child mapping.
+
+Only the platform runtime identity with `AgentRuntime.Manage` can publish that
+mapping, after a fresh Flow A authorization check. A maintenance workload token
+cannot change it. The mTLS request itself uses no Entra bearer token.
+
+## Credential lifecycle authority
+
+The hosted platform identity has Graph's credential-only
+`AgentIdentityBlueprint.AddRemoveCreds.All`. This permission is tenant-wide.
+The fixed user-owned blueprint target is an application control, not an
+Entra-enforced scope. Initial registration is an explicit operator action.
+Rotation preserves unrelated public keys and verifies the collection by reading
+it back. Another verified, active key is required to retire the old key.
+
+Use one controller and one shared Foundry session. No distributed writer lock,
+automatic renewal scheduler, hardware key protection or live EJBCA revocation
+service is implemented. An already-issued token can remain valid until expiry.

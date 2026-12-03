@@ -1,6 +1,4 @@
-using System.Net;
 using System.Formats.Asn1;
-using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -9,7 +7,6 @@ namespace AgentCertBoss.Api;
 public sealed class CertificateAuthority
 {
     private const string ClientAuthOid = "1.3.6.1.5.5.7.3.2";
-    private const string ServerAuthOid = "1.3.6.1.5.5.7.3.1";
     private const string SubjectAlternativeNameOid = "2.5.29.17";
     private const string RsaOid = "1.2.840.113549.1.1.1";
 
@@ -57,6 +54,8 @@ public sealed class CertificateAuthority
         CertificateRequest csr;
         try
         {
+            // Verify the CSR's signature before using its subject or public key.
+            // Loading extensions here does not give them permission to appear in the certificate.
             csr = CertificateRequest.LoadSigningRequest(
                 csrBytes,
                 HashAlgorithmName.SHA256,
@@ -74,7 +73,7 @@ public sealed class CertificateAuthority
 
         if (csr.PublicKey.Oid.Value != RsaOid)
         {
-            throw new ApiException(400, "unsupported_key", "The PoC certificate authority supports RSA keys.");
+            throw new ApiException(400, "unsupported_key", "This certificate authority supports RSA keys.");
         }
 
         var csrKeyLength = GetRsaKeyLength(csr.PublicKey.EncodedKeyValue.RawData);
@@ -88,13 +87,14 @@ public sealed class CertificateAuthority
             throw new ApiException(400, "invalid_validity", "Certificate validity must be between 1 and 30 days.");
         }
 
-        var sanExtension = csr.CertificateExtensions.FirstOrDefault(
-            extension => extension.Oid?.Value == SubjectAlternativeNameOid);
-        if (requestedSan.Length == 0 || sanExtension is null)
+        var sanExtensions = csr.CertificateExtensions
+            .Where(extension => extension.Oid?.Value == SubjectAlternativeNameOid).ToArray();
+        if (requestedSan.Length == 0 || sanExtensions.Length != 1)
         {
-            throw new ApiException(400, "san_required", "The signed CSR must include at least one subject alternative name.");
+            throw new ApiException(400, "san_required", "The signed CSR must include one subject alternative name extension with at least one name.");
         }
 
+        var sanExtension = sanExtensions[0];
         var signedSans = ReadSubjectAlternativeNames(sanExtension.RawData);
         if (!signedSans.Select(NormalizeSan).Order(StringComparer.Ordinal).SequenceEqual(
                 requestedSan.Select(NormalizeSan).Order(StringComparer.Ordinal), StringComparer.Ordinal))
@@ -102,6 +102,7 @@ public sealed class CertificateAuthority
             throw new ApiException(400, "san_mismatch", "The supplied subject alternative names must match the signed CSR.");
         }
 
+        // Copy only the checked names. Set key usage ourselves so a caller cannot request CA or server rights.
         var issuanceRequest = new CertificateRequest(csr.SubjectName, csr.PublicKey, HashAlgorithmName.SHA256);
         issuanceRequest.CertificateExtensions.Add(sanExtension);
         issuanceRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
@@ -123,58 +124,14 @@ public sealed class CertificateAuthority
             serial);
     }
 
-    public X509Certificate2 GetServerCertificate()
-    {
-        var path = Path.Combine(_directory, "https-server.pfx");
-        if (File.Exists(path))
-        {
-            var existing = X509CertificateLoader.LoadPkcs12(
-                File.ReadAllBytes(path), _password,
-                X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet);
-            if (ValidateChain(existing) && existing.HasPrivateKey &&
-                existing.NotAfter.ToUniversalTime() > _timeProvider.GetUtcNow().UtcDateTime)
-            {
-                return existing;
-            }
-
-            existing.Dispose();
-            File.Delete(path);
-        }
-
-        using var key = RSA.Create(2048);
-        var request = new CertificateRequest(
-            "CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
-        request.CertificateExtensions.Add(new X509KeyUsageExtension(
-            X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, critical: true));
-        request.CertificateExtensions.Add(CreateEnhancedKeyUsage(ServerAuthOid));
-        request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
-        var san = new SubjectAlternativeNameBuilder();
-        san.AddDnsName("localhost");
-        san.AddIpAddress(IPAddress.Loopback);
-        request.CertificateExtensions.Add(san.Build());
-
-        var now = _timeProvider.GetUtcNow();
-        using var caKey = _caCertificate.GetRSAPrivateKey()
-            ?? throw new InvalidOperationException("The local certificate authority has no RSA private key.");
-        var signatureGenerator = X509SignatureGenerator.CreateForRSA(caKey, RSASignaturePadding.Pkcs1);
-        using var publicCertificate = request.Create(
-            _caCertificate.SubjectName,
-            signatureGenerator,
-            now.AddMinutes(-1),
-            now.AddDays(30),
-            RandomNumberGenerator.GetBytes(16));
-        using var serverCertificate = publicCertificate.CopyWithPrivateKey(key);
-        SavePfx(path, serverCertificate);
-        return X509CertificateLoader.LoadPkcs12(
-            File.ReadAllBytes(path), _password,
-            X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet);
-    }
-
     public string GetCaCertificatePem() => _caCertificate.ExportCertificatePem();
 
-    public bool ValidateServerCertificate(X509Certificate2 certificate) =>
-        ValidateChain(certificate) && HasEnhancedKeyUsage(certificate, ServerAuthOid);
+    internal static string[] GetSubjectAlternativeNames(X509Certificate2 certificate)
+    {
+        var extension = certificate.Extensions.Cast<X509Extension>()
+            .SingleOrDefault(item => item.Oid?.Value == SubjectAlternativeNameOid);
+        return extension is null ? [] : ReadSubjectAlternativeNames(extension.RawData);
+    }
 
     public bool ValidateClientCertificate(X509Certificate2 certificate)
     {
@@ -187,6 +144,7 @@ public sealed class CertificateAuthority
     private X509Certificate2 LoadOrCreateCa()
     {
         var path = Path.Combine(_directory, "mock-ca.pfx");
+        // Reuse the saved issuer. Replacing it would break trust in certificates already issued.
         if (File.Exists(path))
         {
             return X509CertificateLoader.LoadPkcs12(
@@ -239,14 +197,15 @@ public sealed class CertificateAuthority
     {
         try
         {
-            var reader = new AsnReader(encodedKeyValue, AsnEncodingRules.DER);
-            var publicKey = reader.ReadSequence();
-            var modulus = publicKey.ReadIntegerBytes().Span;
-            var firstByte = modulus[0] == 0 ? modulus[1] : modulus[0];
-            var leadingZeroBits = BitOperations.LeadingZeroCount((uint)firstByte) - 24;
-            return (modulus.Length - (modulus[0] == 0 ? 1 : 0) - 1) * 8 + (8 - leadingZeroBits);
+            using var key = RSA.Create();
+            key.ImportRSAPublicKey(encodedKeyValue, out var bytesRead);
+            if (bytesRead != encodedKeyValue.Length)
+            {
+                throw new CryptographicException();
+            }
+            return key.KeySize;
         }
-        catch (AsnContentException)
+        catch (CryptographicException)
         {
             throw new ApiException(400, "invalid_csr", "The RSA public key in the CSR is not valid.");
         }
@@ -264,7 +223,7 @@ public sealed class CertificateAuthority
                 var tag = names.PeekTag();
                 if (tag.TagClass != TagClass.ContextSpecific || tag.TagValue is not (2 or 6))
                 {
-                    throw new ApiException(400, "unsupported_san", "The PoC supports DNS and URI subject alternative names.");
+                    throw new ApiException(400, "unsupported_san", "Use DNS or URI subject alternative names.");
                 }
 
                 var value = names.ReadCharacterString(UniversalTagNumber.IA5String, tag);
@@ -282,9 +241,9 @@ public sealed class CertificateAuthority
 
     private static string NormalizeSan(string value)
     {
-        if (value.StartsWith("URI:agentid://", StringComparison.OrdinalIgnoreCase))
+        if (value.StartsWith("URI:", StringComparison.OrdinalIgnoreCase))
         {
-            return value.TrimEnd('/');
+            return $"URI:{value[4..]}";
         }
 
         return value.StartsWith("DNS:", StringComparison.OrdinalIgnoreCase)

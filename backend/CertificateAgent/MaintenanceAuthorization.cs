@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 
-namespace AgentCertBoss.Api;
+namespace CertificateAgent;
 
 public static partial class MaintenanceAuthorization
 {
@@ -29,20 +29,13 @@ public static partial class MaintenanceAuthorization
         TimeProvider timeProvider)
     {
         var start = timeProvider.GetUtcNow().AddHours(24);
-        return new MaintenanceResponse
-        {
-            AssetId = assetId,
-            Authorized = true,
-            MaintenanceWindowStart = start,
-            MaintenanceWindowEnd = start.AddHours(2),
-            RequiredAction = "calibration_check",
-            Policy = authenticationMode == "entra-token"
+        return new MaintenanceResponse(assetId, true, start, start.AddHours(2), "calibration_check",
+            authenticationMode == "entra-token"
                 ? "Maintenance.Execute app role and configured agent identity"
                 : "Trusted client certificate, active inventory record, and allowed identity mapping",
-            IdentityAssurance = authenticationMode == "entra-token"
+            authenticationMode == "entra-token"
                 ? "Microsoft Entra access token; certificate acquisition is verified separately"
                 : "Local certificate identity mapping; no Entra token or live directory lookup on this mTLS request",
-            AuthenticationMode = authenticationMode
-        };
+            authenticationMode);
     }
 }

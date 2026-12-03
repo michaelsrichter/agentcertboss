@@ -1,48 +1,117 @@
-# Azure services and why they are here
+# Services and their separate jobs
 
-The deployment uses **Richter Cloud 150Credit** in a separate personal tenant.
-All Azure services below are in `rg-certboss-personal-web`; the website is
-Central US and Foundry is East US 2.
+The certificate service and the agent application have different owners,
+storage, identities, and websites. A resource existing in Azure does not prove
+the hosted agent is active.
 
-**How to read the table:** App Service runs the website and tool code. A worker
-is one running copy of that server. Key Vault stores passwords. A managed
-identity is an Azure-managed identity that lets the server call services without
-keeping an Azure password. Foundry hosts the model and agent instructions.
+An **API**, or application programming interface, accepts software requests.
+A **managed identity** is an Azure-managed sign-in for software. **Private
+Link** gives an Azure service a private network entry. A **certificate
+authority (CA)** signs public certificates.
 
-**Technical terms:** A certificate authority (CA) signs certificates. A Personal
-Information Exchange (PFX) file holds a certificate and private key. A virtual
-network (VNet) and Private Link provide a private connection. Domain Name System
-(DNS) resolves service names to network addresses. An application programming
-interface (API) accepts software requests. Mutual Transport Layer Security
-(mTLS) checks certificates on both sides of a secure connection. A hardware
-security module (HSM) protects keys in dedicated hardware. Model tokens are
-pieces of text used to measure model charges.
+## Hosting and security boundaries
 
-| Component | Resource or location | Purpose and boundary |
+This table describes the two-project design. Consult the current status and
+operations notes for deployment proof and any platform blocker.
+
+| Component | Job | Important boundary |
 |---|---|---|
-| App Service Linux B1 | `app-certboss-personal-xdpj7n` | Public shared-password website, certificate service and tool runtime; one worker |
-| Persistent App Service storage | `/home/data/certboss` | Public inventory, encrypted demo CA, encrypted Foundry PFX and session keys |
-| User-assigned managed identity | Web app identity | Reads private Key Vault passwords and invokes the dedicated Foundry project; not the child Agent ID |
-| Key Vault | `kv-certboss-p-xdpj7nhm` | CA and shared website passwords; public network access disabled |
-| VNet integration and Private Link | Demo resource group | Private connection from B1 to Key Vault; private DNS resolves the vault |
-| Application Insights and Log Analytics | Demo resource group | Diagnostics; 0.05 GB/day ingestion target, not a hard billing guarantee; no secrets deliberately logged |
-| Budget | Demo resource group | USD 40 monthly alert including dedicated Foundry; not a spending cap |
-| Microsoft Foundry | `certboss-personal-foundry` | Dedicated model/agent platform; `certboss` project |
-| Foundry prompt agent | `agentcertboss-maintenance-agent`, version 1 | Requests the approved synthetic maintenance function; no hosted-agent container |
-| Model deployment | Dedicated GPT-4.1 mini in `config/models.json` | Pay-per-token Global Standard; not reserved throughput |
-| Entra Agent ID and blueprint | Foundry-generated distinct objects | Child agent authorization and parent authentication; not an ordinary app registration renamed as an agent |
-| Maintenance API app registration | Dedicated resource audience and `Maintenance.Execute` role | Represents the API, not the agent; the child Agent ID has its narrowly scoped app role |
+| Agent Cert Boss App Service | Generic CA API and green certificate console | No Foundry calls, directory mapping, Graph lifecycle, or consumer private keys |
+| Certificate Agent Lab portal App Service | Purple portal and command forwarding | Not a substitute for the Foundry-hosted process |
+| Separate target App Service | Remote maintenance API, deployed from the same second .NET project in target mode | Separate network host, not a third code project or user-facing portal |
+| Foundry Agent Service hosted workload | Runs the .NET Microsoft Agent Framework agent and approved tool | Creates and uses the workload private key inside the hosted process |
+| Agent-owned Key Vault secret | Protects a password-protected PFX and credential state at rest | One exact state secret; public-network vault with Entra role-based authorization; no session-file keys |
+| CA-owned signing key and public inventory | Signs and records generic public certificates | Distinct from the consumer's private key |
+| Chosen user-owned Entra blueprint and child Agent ID | Parent public credential; child maintenance API role | Explicitly assigned workload identity; does not replace Foundry's platform-managed credential |
+| Microsoft Graph | Registers and removes the public parent credential | Permissions must be explicitly deployed; never granted by the UI |
+| App Service TLS edge | Checks the client handshake and forwards its public certificate | Target performs strict chain, inventory, and mapping checks afterward |
+| Configured model deployment | Writes an explanation using the approved tool result | No private keys, signed assertions, access tokens, or arbitrary target URLs |
+| Application Insights and Log Analytics | Receive and query safe request traces | Small approved field set; no model or credential content |
 
-## Verified and remaining limits
+The two website hosts share an operator-set password, but their host-only
+cookies are independent. Workload API authentication does not depend on either
+browser cookie.
 
-Microsoft Graph manages directory records. Its read-back checks confirmed the
-identity types, parent relationship and public certificate registration.
-Both access paths returned 200. Automatic replacement and old-key removal
-used Graph's PATCH update. The hosting identity alone has the required
-credential-management permission. It covers the whole tenant, or organization
-directory, not just this blueprint. The corporate issuer rejection is
-historical; no corporate policy was changed.
+There are exactly two production `.csproj` projects. The agent project is
+deployed in three roles: Foundry runtime, portal App Service, and target App
+Service. The portal and target reuse the existing B1 App Service plan, the
+paid hosting pool. Sharing a plan does not merge hostnames, cookies, or roles.
 
-No external-agent mTLS gateway, production CA/HSM, distributed inventory or
-unattended renewal scheduler is provisioned. See [costs](../cost/README.md)
-and [the recovery plan](../operations/known-issues.md).
+The target site is `app-certagent-target-xdpj7n`. Its mTLS connection comes
+from the hosted process. The purple portal does not ask browsers to present
+client certificates.
+
+## Separate PKI permissions
+
+The generic PKI API's application ID URI, its token audience, is
+`api://a49d52d8-9327-48a7-84c3-d6e837f6e491`.
+
+- `Certificates.Manage` allows the hosted runtime to manage certificate
+  lifecycle requests.
+- `Certificates.Read` allows the target API to read issuer and inventory
+  information without issuing or revoking certificates.
+
+These are platform service permissions. They are separate from the chosen
+child workload's `Maintenance.Execute` permission.
+
+## Honest platform status
+
+The agent's status response includes `hostingStatus` and `hostingMode`.
+`active` means the runtime reports active; a new run is still needed for
+current flow proof. `blocked` and `not-deployed` leave run controls disabled.
+
+An App Service deployment, a configured model, or a created agent version is
+not evidence of an active hosted container. Do not copy successful results
+from the retired combined application into the new design's proof.
+
+At the 3 December 2026 checkpoint, the compiled hosted deployment is still
+in progress. The root `azure.yaml` describes hosted .NET 10 code with the
+Invocations 2.0 protocol, not a prompt agent.
+
+The operator resolved a deployment-client account mismatch by isolating azd
+configuration with `AZD_CONFIG_DIR` and using the already-authenticated
+personal Azure CLI context. No new login was needed. This fixes the
+deployment client's context; it does not prove the container is running or
+either authentication flow has passed.
+
+## Network and operations limits
+
+Flow A and Flow B leave the hosted process over the network. Flow B targets
+the second app's certificate-checked endpoint, not a CA-host loopback listener.
+The forwarded client-certificate header is trusted only behind the configured
+App Service edge. It is not a general caller-provided identity claim.
+
+The older private Key Vault cannot be reached from this hosted deployment.
+The agent therefore uses a new public-network Key Vault with Microsoft
+Entra role-based access control (RBAC), which grants rights to named identities.
+Its protected PFX state lives in one exact secret. A public network endpoint
+does not make the secret public: HTTPS and Entra authorization still apply.
+
+**Network gap:** this vault does not meet the Private Link requirement.
+Restrict identity access to the intended secret, keep credentials out of
+session files and logs, and verify a supported private network path before
+claiming private connectivity. Do not describe the old private vault as the
+hosted agent's storage.
+
+Exact-secret access, directory permissions, hosted capacity, target TLS
+forwarding, and Azure Monitor ingestion still need deployed verification.
+Unverified access remains a documented gap, not an implied success.
+See [known issues](../operations/known-issues.md) and [costs](../cost/README.md).
+
+## Official documentation and pricing
+
+- [App Service overview](https://learn.microsoft.com/azure/app-service/overview)
+  and [pricing](https://azure.microsoft.com/pricing/details/app-service/)
+- [App Service client certificates](https://learn.microsoft.com/azure/app-service/app-service-web-configure-tls-mutual-auth)
+- [Foundry hosted agents](https://learn.microsoft.com/azure/ai-foundry/agents/concepts/hosted-agents)
+  and [Foundry pricing](https://azure.microsoft.com/pricing/details/ai-foundry/)
+- [Microsoft Agent Framework](https://learn.microsoft.com/agent-framework/)
+- [Key Vault overview](https://learn.microsoft.com/azure/key-vault/general/overview)
+  and [pricing](https://azure.microsoft.com/pricing/details/key-vault/)
+- [Entra Agent ID](https://learn.microsoft.com/entra/agent-id/)
+  and [Microsoft Graph](https://learn.microsoft.com/graph/overview)
+- [Private Link](https://learn.microsoft.com/azure/private-link/private-link-overview)
+  and [pricing](https://azure.microsoft.com/pricing/details/private-link/)
+- [Azure Monitor](https://learn.microsoft.com/azure/azure-monitor/overview)
+  and [pricing](https://azure.microsoft.com/pricing/details/monitor/)
+- [EJBCA](https://www.ejbca.org/) — product reference only; not connected

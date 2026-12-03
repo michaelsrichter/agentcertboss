@@ -3,12 +3,12 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using AgentCertBoss.Api;
+using CertificateAgent;
 using Azure.Core;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 
-namespace AgentCertBoss.Tests;
+namespace CertificateAgent.Tests;
 
 public sealed class RequestTelemetryTests
 {

@@ -1,681 +1,205 @@
 openapi: 3.0.3
 info:
-  title: AgentCertBoss Certificate and Foundry Demo API
-  version: 0.4.0
+  title: Generic certificate service and separate hosted-agent portal
+  version: 0.5.0
   description: >
-    Proof of concept for certificate lifecycle and protected maintenance paths.
-    Local management is loopback-only. Azure hosting requires a separate
-    shared-password session except for exact workload-authenticated maintenance
-    routes. Scripted demo routes use synthetic IDs. Foundry routes use a real
-    prompt agent and Agent ID in a personal tenant with registered certificates.
-    Corporate issuer restrictions are historical. The PKI UI is an EJBCA-inspired
-    mock, not a product integration. Wrapper success does not imply auth success.
-security:
-  - sessionCookie: []
+    Two independent APIs. PKI paths are served only by AgentCertBoss.
+    Agent paths are served only by Certificate Agent Lab and execute commands
+    through Foundry's authenticated Invocations endpoint.
+    A shared visitor password creates a host-only session.
 servers:
-  - url: http://localhost:8088
+  - url: https://app-certboss-personal-xdpj7n.azurewebsites.net
+tags:
+  - name: Generic PKI
+  - name: Hosted agent
+  - name: Safe cloud logs
 paths:
-  /v1/monitor/status:
+  /v1/issuer:
     get:
-      summary: Read the approved log fields and local prepared events
-      description: >
-        Local events are not proof that Azure stored them. No credentials,
-        prompts, answers, raw errors or request content are returned.
+      tags: [Generic PKI]
+      summary: Read the public CA certificate and generic policies
       responses:
-        "200": { description: Logging switch, approved field list, release and recent local events }
-        "401": { description: Shared password session required on Azure }
-  /v1/monitor/logs:
-    get:
-      summary: Read safe request records stored in Azure Monitor
-      description: >
-        Server uses its managed identity and a fixed query for the latest 50
-        matching rows from the last 24 hours. Results are cached for 30 seconds.
-        No caller query is accepted. Standard trace IDs link the two access flows.
-      responses:
-        "200": { description: Cloud query time and approved request rows; an empty list is not proof of delivery }
-        "401": { description: Shared password session required on Azure }
-        "429": { description: API request limit reached }
-        "502": { description: Azure Monitor query failed or returned unapproved data }
-        "503": { description: Cloud logging or its workspace is not configured }
-  /v1/foundry/status:
-    get:
-      summary: Read configured real identities, credential states and explicit blocker
-      responses:
-        "200": { description: Non-secret configuration and proposed credential registration states }
-        "401": { description: Shared password session required on Azure }
-  /v1/foundry/enroll:
-    post:
-      summary: Generate an encrypted server-only bootstrap or inactive-credential recovery key
-      description: >
-        Allowed only when no existing runtime certificate is active. Operator
-        must register the public certificate; local issuance is not Graph proof.
-      responses:
-        "200": { description: Public certificate, proposed key ID and public Graph registration payload only }
-        "409": { description: An active runtime certificate already exists }
-        "429": { description: Runtime credential quota reached }
-        "503": { description: Foundry not configured }
-  /v1/foundry/{id}/public:
-    get:
-      summary: Read public certificate material and proposed Graph credential
-      parameters:
-        - $ref: "#/components/parameters/FoundryId"
-      responses:
-        "200": { description: Public data only, never private keys }
-        "404": { description: Credential is not owned by this runtime }
-  /v1/foundry/{id}/verify:
-    post:
-      summary: Verify certificate-token acquisition and maintenance API authorization
-      parameters:
-        - $ref: "#/components/parameters/FoundryId"
-      responses:
-        "200": { description: Fresh child token accepted by API; local registration becomes verified }
-        "409": { description: Certificate inactive }
-        "502": { description: Entra rejected certificate authentication or API rejected authorization }
-  /v1/foundry/{id}/renew:
-    post:
-      summary: Rotate a verified credential and register the replacement through Graph credential-only PATCH
-      parameters:
-        - $ref: "#/components/parameters/FoundryId"
-      responses:
-        "200": { description: Public replacement and Graph key ID; explicit verification still needed }
-        "409": { description: Inactive or unverified credential cannot authorize rotation }
-        "502": { description: Graph operation failed; inspect pending state before retrying }
-  /v1/foundry/call:
-    post:
-      summary: Invoke real Foundry prompt agent with certificate-backed maintenance tool attempts
-      description: >
-        Exactly one approved function and unchanged asset are required.
-        Unverified credentials cannot authorize Foundry mTLS. A token endpoint
-        failure is labeled separately from a maintenance API response.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [certificateId, assetId]
-              properties:
-                certificateId: { type: string }
-                assetId: { type: string, pattern: "^[A-Z]-[0-9]{1,8}$" }
-      responses:
-        "200": { description: Real model answer, safe tool evidence and token usage; inspect each auth status }
-        "400": { description: Invalid asset }
-        "404": { description: Runtime does not hold this key }
-        "502": { description: Model, tool protocol, network or identity provider failure }
-        "503": { description: Foundry integration disabled }
-        "504": { description: Upstream request timed out }
-  /v1/demo/status:
-    get:
-      summary: Get runtime mode and available private-key handles
-      responses:
-        "200":
-          description: Runtime state; identifiers only, never private keys
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  enabled: { type: boolean }
-                  mode: { type: string, enum: [synthetic-agent-real-mtls] }
-                  entraRegistration: { type: string, enum: [not-verified] }
-                  patternAConfigured: { type: boolean }
-                  credentialIds:
-                    type: array
-                    items: { type: string }
-  /v1/demo/enroll:
-    post:
-      summary: Create a synthetic runtime key and certificate
-      description: Disabled by default. The runtime never returns its private key.
-      responses:
-        "200":
-          description: Public certificate record
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateRecord"
-        "429": { description: Per-runtime quota or per-IP rate limit reached }
-        "503": { description: Demo runtime disabled }
-  /v1/demo/{certificateId}/renew:
-    post:
-      summary: Rotate a runtime-owned certificate with a new private key
-      parameters:
-        - $ref: "#/components/parameters/CertificateId"
-      responses:
-        "200":
-          description: Public replacement record; previous certificate stays active
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateRecord"
-        "404": { description: Runtime does not hold that key }
-        "409": { description: Certificate is inactive }
-        "429": { description: Per-runtime quota or per-IP rate limit reached }
-        "503": { description: Demo runtime disabled }
-  /v1/demo/call:
-    post:
-      summary: Make a real loopback mTLS maintenance call
-      description: >
-        A completed downstream request returns HTTP 200 from this wrapper.
-        statusCode contains the protected API decision (for example 200 or
-        403). A connection failure is an HTTP 502 error, not an invented denial.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [certificateId, assetId]
-              properties:
-                certificateId: { type: string }
-                assetId: { type: string, pattern: "^[A-Z]-[0-9]{1,8}$" }
-      responses:
-        "200":
-          description: Observed downstream response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  statusCode: { type: integer }
-                  certificateId: { type: string }
-                  thumbprintSha256: { type: string }
-                  transport: { type: string, enum: [real-mtls] }
-                  responseBody: { type: string }
-        "400": { description: Invalid asset ID }
-        "404": { description: Runtime key not found }
-        "502": { description: TLS or connection failure }
-        "503": { description: Demo runtime disabled }
-        "504": { description: Downstream request timed out }
-  /v1/demo/reset:
-    post:
-      summary: Retire owned active certificates and forget runtime keys
-      description: Public inventory and audit records remain; the issuance quota is not reset.
-      responses:
-        "200":
-          description: Runtime reset
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  reset: { type: boolean }
-        "503": { description: Demo runtime disabled }
-  /health:
-    get:
-      summary: Health check
-      responses:
-        "200":
-          description: Service is healthy
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HealthResponse"
-  /v1/certificates/enroll/csr:
-    post:
-      summary: Enroll a certificate from a CSR
-      description: >
-        Accepts a Base64-encoded CSR and metadata about the Foundry agent,
-        returns a signed certificate and inventory record. The mock may use a
-        local development authority. The client creates and retains its private
-        key. The service receives only the signed CSR and returns public certificate material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CsrEnrollmentRequest"
-      responses:
-        "200":
-          description: Certificate issued
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateRecord"
+        '200': { description: Public issuer only; no CA private key }
+        '401': { description: Visitor session or authorized machine token required }
   /v1/certificates:
     get:
-      summary: Search issued certificates
+      tags: [Generic PKI]
+      summary: List public certificate records
       parameters:
-        - name: agentIdentityId
-          in: query
-          schema:
-            type: string
-        - name: blueprintId
-          in: query
-          schema:
-            type: string
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [issued, renewed, revoked, retired, expired]
+        - in: query
+          name: status
+          schema: { type: string, enum: [issued, renewed, retired, revoked, expired] }
       responses:
-        "200":
-          description: Matching certificates
+        '200':
+          description: Public records with generic owner metadata
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CertificateRecord"
-  /v1/certificates/{certificateId}:
-    get:
-      summary: Get certificate inventory record
-      parameters:
-        - $ref: "#/components/parameters/CertificateId"
-      responses:
-        "200":
-          description: Certificate record
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateRecord"
-  /v1/certificates/{certificateId}/download:
+              schema: { type: array, items: { $ref: '#/components/schemas/PublicCertificate' } }
+  /v1/certificates/enroll/csr:
     post:
-      summary: Download public certificate material
-      parameters:
-        - $ref: "#/components/parameters/CertificateId"
+      tags: [Generic PKI]
+      summary: Sign a public CSR
+      description: Requires Certificates.Manage and configured caller ID for machine access.
       requestBody:
-        required: false
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Enrollment' }
+      responses:
+        '200': { description: Public certificate; consumer private key never crosses this boundary }
+        '400': { description: Invalid CSR, subject, SAN, owner or policy }
+        '403': { description: Caller has no certificate-management permission }
+  /v1/certificates/{certificateId}:
+    parameters:
+      - $ref: '#/components/parameters/CertificateId'
+    get:
+      tags: [Generic PKI]
+      summary: Read one public certificate
+      responses:
+        '200': { description: Public record }
+        '404': { description: Unknown certificate }
+  /v1/certificates/{certificateId}/download:
+    parameters:
+      - $ref: '#/components/parameters/CertificateId'
+    post:
+      tags: [Generic PKI]
+      summary: Download public PEM or DER and record a download event
+      responses:
+        '200': { description: Base64 public certificate data only }
+  /v1/certificates/{certificateId}/renew:
+    parameters:
+      - $ref: '#/components/parameters/CertificateId'
+    post:
+      tags: [Generic PKI]
+      summary: Sign a replacement CSR while keeping the previous certificate active
+      responses:
+        '200': { description: Replacement public record }
+        '409': { description: Previous certificate is inactive }
+  /v1/certificates/{certificateId}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/CertificateId'
+    post:
+      tags: [Generic PKI]
+      summary: Revoke or retire a certificate in the generic inventory
+      description: Does not call Entra, Graph or Foundry.
+      responses:
+        '200': { description: Updated public lifecycle record }
+  /v1/events:
+    get:
+      tags: [Generic PKI]
+      summary: Read public lifecycle events
+      responses:
+        '200': { description: Events with generic owner references }
+  /v1/agent/status:
+    servers: &agentServers
+      - url: https://app-certagent-personal-xdpj7n.azurewebsites.net
+    get:
+      tags: [Hosted agent]
+      summary: Read real hosted-runtime status without a model call
+      responses:
+        '200': { description: Actual hosting mode, version, assigned identity and public credential metadata }
+        '502': { description: Hosted endpoint failed; no local substitute }
+  /v1/agent/enroll:
+    servers: *agentServers
+    post:
+      tags: [Hosted agent]
+      summary: Generate the key and CSR inside Foundry and request a generic certificate
+      responses:
+        '200': { description: Public certificate ID and pending registration state; no PFX or password }
+  /v1/agent/{certificateId}/{action}:
+    servers: *agentServers
+    parameters:
+      - $ref: '#/components/parameters/CertificateId'
+      - in: path
+        name: action
+        required: true
+        schema: { type: string, enum: [register, verify, renew, retire] }
+    post:
+      tags: [Hosted agent]
+      summary: Execute a model-free credential lifecycle action inside the hosted process
+      responses:
+        '200': { description: Actual public lifecycle result }
+        '409': { description: Missing valid signer, replacement or registration precondition }
+  /v1/agent/run:
+    servers: *agentServers
+    post:
+      tags: [Hosted agent]
+      summary: Run the Agent Framework tool and return observed flow evidence
+      requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [certificateId, assetId]
               properties:
-                format:
-                  type: string
-                  enum: [pem, der]
-                  default: pem
-                includeChain:
-                  type: boolean
-                  default: true
+                certificateId: { type: string }
+                assetId: { type: string, example: P-103 }
+                flow: { type: string, enum: [both, token, mtls], default: both }
       responses:
-        "200":
-          description: Certificate bytes encoded for transport
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateDownloadResponse"
-  /v1/certificates/{certificateId}/renew:
-    post:
-      summary: Renew certificate from a new CSR
-      parameters:
-        - $ref: "#/components/parameters/CertificateId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CsrRenewalRequest"
-      responses:
-        "200":
-          description: Replacement certificate issued
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateRecord"
-  /v1/certificates/{certificateId}/revoke:
-    post:
-      summary: Revoke or retire a certificate
-      parameters:
-        - $ref: "#/components/parameters/CertificateId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RevokeCertificateRequest"
-      responses:
-        "200":
-          description: Certificate status updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CertificateRecord"
-  /v1/events:
+        '200':
+          description: >
+            Model explanation and independent tool.token/tool.mtls evidence.
+            Each executed flow has statusCode, stage, traceId, spanId,
+            azureMonitorUrl and a synthetic response body.
+            A null flow did not run; zero status means no HTTP response.
+        '429': { description: Monthly check allowance reached }
+        '502': { description: Hosted execution or an approved tool precondition failed }
+  /v1/monitor/status:
+    servers: *agentServers
     get:
-      summary: List mock certificate lifecycle events
+      tags: [Safe cloud logs]
+      summary: Read allowed fields and local prepared events
       responses:
-        "200":
-          description: Event log
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CertificateEvent"
-  /maintenance/actions:
+        '200': { description: Configuration and prepared events; not cloud-storage proof }
+  /v1/monitor/logs:
+    servers: *agentServers
     get:
-      summary: Read a sample maintenance decision with an Entra token
-      description: >
-        Requires a valid Entra token with the Maintenance.Execute role and the
-        configured agent identity claim. The local API returns 503 until Entra
-        settings are supplied.
-      parameters:
-        - name: assetId
-          in: query
-          required: true
-          schema:
-            type: string
-            pattern: "^[A-Z]-[0-9]{1,8}$"
-          example: P-103
-      security:
-        - bearerAuth: []
+      tags: [Safe cloud logs]
+      summary: Run the fixed read-only Azure Monitor query
       responses:
-        "200":
-          description: Sample maintenance decision
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MaintenanceResponse"
-        "401":
-          description: Token missing or invalid
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "403":
-          description: Token lacks the required role or agent identity
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-  /maintenance/actions-mtls:
-    get:
-      security: []
-      summary: Read a sample maintenance decision with a client certificate
-      description: >
-        Requires a direct TLS connection with a client certificate. The API
-        checks the certificate chain and its current inventory status.
-      servers:
-        - url: https://localhost:8443
-      parameters:
-        - name: assetId
-          in: query
-          required: true
-          schema:
-            type: string
-            pattern: "^[A-Z]-[0-9]{1,8}$"
-          example: P-103
-      responses:
-        "200":
-          description: Sample maintenance decision
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MaintenanceResponse"
-        "401":
-          description: Client certificate missing or invalid
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "403":
-          description: Certificate is unknown, expired, revoked, or retired
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
+        '200': { description: Latest 50 approved cloud rows over 24 hours }
+        '502': { description: Cloud query failed or contained an unapproved field }
 components:
-  securitySchemes:
-    sessionCookie:
-      type: apiKey
-      in: cookie
-      name: __Host-AgentCertBoss.Session
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
   parameters:
-    FoundryId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
     CertificateId:
-      name: certificateId
       in: path
+      name: certificateId
       required: true
-      schema:
-        type: string
+      schema: { type: string }
   schemas:
-    HealthResponse:
+    Owner:
       type: object
-      required: [status]
+      required: [name, useCase, reference]
       properties:
-        status:
-          type: string
-          example: ok
-    CsrEnrollmentRequest:
+        name: { type: string, example: service-demo }
+        useCase: { type: string, enum: [service, device, automation] }
+        reference: { type: string, example: workload-01 }
+    Enrollment:
       type: object
-      required:
-        - csrBase64
-        - subject
-        - agent
-        - policy
+      required: [csrBase64, subject, san, owner]
       properties:
-        csrBase64:
-          type: string
-          description: Base64-encoded PKCS#10 CSR.
-        subject:
-          type: string
-          example: CN=agentcertboss-maintenance-agent
-        san:
-          type: array
-          items:
-            type: string
-          example:
-            - URI:agentid://agentcertboss-maintenance-agent
-        agent:
-          $ref: "#/components/schemas/AgentMetadata"
+        csrBase64: { type: string, description: Base64 PKCS#10 signed public request }
+        subject: { type: string, example: CN=service-demo }
+        san: { type: array, items: { type: string }, example: ['URI:urn:demo:service'] }
+        owner: { $ref: '#/components/schemas/Owner' }
         policy:
-          $ref: "#/components/schemas/CertificatePolicy"
-        metadata:
           type: object
-          additionalProperties: false
           properties:
-            businessUnit:
-              type: string
-            workloadType:
-              type: string
-            environment:
-              type: string
-          example:
-            businessUnit: Demo
-            workloadType: FoundryAgent
-            environment: local-demo
-    CsrRenewalRequest:
-      type: object
-      required: [csrBase64, reason]
-      properties:
-        csrBase64:
-          type: string
-        reason:
-          type: string
-          example: scheduled_rotation
-        subject:
-          type: string
-        san:
-          type: array
-          items:
-            type: string
-        metadata:
-          type: object
-          additionalProperties: false
-          properties:
-            businessUnit:
-              type: string
-            workloadType:
-              type: string
-            environment:
-              type: string
-    RevokeCertificateRequest:
-      type: object
-      required: [reason]
-      properties:
-        reason:
-          type: string
-          enum: [key_compromise, cessation_of_operation, superseded, privilege_withdrawn, test_cleanup]
-        comment:
-          type: string
-    AgentMetadata:
-      type: object
-      required: [agentName, agentIdentityId, agentIdentityBlueprintId, sponsor]
-      properties:
-        agentName:
-          type: string
-          example: agentcertboss-maintenance-agent
-        foundryProjectEndpoint:
-          type: string
-        agentIdentityId:
-          type: string
-        agentIdentityBlueprintId:
-          type: string
-        sponsor:
-          type: string
-          description: Non-identifying sponsor alias. Email addresses are rejected.
-          example: demo-sponsor
-        owner:
-          type: string
-          description: Optional non-identifying owner alias.
-    CertificatePolicy:
+            template: { type: string, enum: [ClientAuthentication] }
+            keyType: { type: string, enum: [RSA] }
+            keyLength: { type: integer, enum: [2048, 3072, 4096] }
+            validityDays: { type: integer, minimum: 1, maximum: 30 }
+            exportablePrivateKey: { type: boolean, enum: [false] }
+    PublicCertificate:
       type: object
       properties:
-        template:
-          type: string
-          example: EntraAgentClientAuth
-        keyType:
-          type: string
-          enum: [RSA]
-          default: RSA
-        keyLength:
-          type: integer
-          default: 2048
-        extendedKeyUsage:
-          type: array
-          items:
-            type: string
-          example:
-            - clientAuth
-        validityDays:
-          type: integer
-          default: 30
-        exportablePrivateKey:
-          type: boolean
-          default: false
-          enum: [false]
-    CertificateRecord:
-      type: object
-      required:
-        - certificateId
-        - status
-        - thumbprintSha1
-        - thumbprintSha256
-        - certificatePem
-        - notBefore
-        - notAfter
-      properties:
-        certificateId:
-          type: string
-          example: cert_01HR7X6V6Z4Y5Z7AZ6J8KYF2MJ
-        status:
-          type: string
-          enum: [issued, renewed, revoked, retired, expired]
-        serialNumber:
-          type: string
-        issuer:
-          type: string
-          example: CN=Mock AgentCertBoss PoC Issuing CA
-        subject:
-          type: string
-        thumbprintSha1:
-          type: string
-        thumbprintSha256:
-          type: string
-        certificatePem:
-          type: string
-        chainPem:
-          type: array
-          items:
-            type: string
-        notBefore:
-          type: string
-          format: date-time
-        notAfter:
-          type: string
-          format: date-time
-        agent:
-          $ref: "#/components/schemas/AgentMetadata"
-        metadata:
-          type: object
-          additionalProperties:
-            type: string
-    CertificateDownloadResponse:
-      type: object
-      required: [certificateId, format, contentBase64]
-      properties:
-        certificateId:
-          type: string
-        format:
-          type: string
-        contentBase64:
-          type: string
-        includeChain:
-          type: boolean
-    CertificateEvent:
-      type: object
-      required: [timestamp, eventType, certificateId]
-      properties:
-        timestamp:
-          type: string
-          format: date-time
-        eventType:
-          type: string
-          enum: [enrolled, downloaded, renewed, revoked, retired, graph_registered, graph_removed]
-        certificateId:
-          type: string
-        agentIdentityId:
-          type: string
-        detail:
-          type: string
-    ApiError:
-      type: object
-      required: [code, message, correlationId]
-      properties:
-        code:
-          type: string
-        message:
-          type: string
-        correlationId:
-          type: string
-    MaintenanceResponse:
-      type: object
-      required:
-        - assetId
-        - authorized
-        - maintenanceWindowStart
-        - maintenanceWindowEnd
-        - requiredAction
-        - policy
-        - identityAssurance
-        - authenticationMode
-      properties:
-        assetId:
-          type: string
-        authorized:
-          type: boolean
-        maintenanceWindowStart:
-          type: string
-          format: date-time
-        maintenanceWindowEnd:
-          type: string
-          format: date-time
-        requiredAction:
-          type: string
-        policy:
-          type: string
-        identityAssurance:
-          type: string
-        authenticationMode:
-          type: string
-          enum: [entra-token, direct-mtls]
+        certificateId: { type: string }
+        status: { type: string }
+        subject: { type: string }
+        certificatePem: { type: string }
+        chainPem: { type: array, items: { type: string } }
+        thumbprintSha256: { type: string }
+        notBefore: { type: string, format: date-time }
+        notAfter: { type: string, format: date-time }
+        owner: { $ref: '#/components/schemas/Owner' }

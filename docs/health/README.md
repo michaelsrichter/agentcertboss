@@ -1,14 +1,20 @@
-# Health check
+# Health and readiness
 
-An application programming interface (API) handles requests from software.
-HTTP is the protocol used to send these requests. A liveness check only
-asks whether the API process is running.
+A health response says which process can respond. It does not prove that a
+model ran or that a certificate has permission.
 
-`GET /health` returns `{"status":"ok"}` when the local API is running. This is
-a liveness check only. It does not prove that Microsoft Entra, Microsoft
-Foundry, Microsoft Graph, or an Azure resource is reachable.
+| Endpoint | Meaning |
+|---|---|
+| Generic PKI `/health` | Certificate service is running; shared password required remotely |
+| Agent portal `/health` | Portal configuration is loaded; no model call |
+| Foundry `/readiness` | Hosted .NET process and safe logger configuration are ready |
+| Target `/health` | Separate maintenance API process is ready; no model call |
+| Agent portal `/v1/agent/status` | An explicit model-free command reached the real hosted process |
 
-The endpoint listens on the local HTTP port, `8088`, by default. Hosted health
-requires the shared-password session. The health page can show configured
-Foundry and credential state without invoking a model or incurring model
-tokens; use the Foundry view for an explicit paid live check.
+Do not poll hosted status continuously. It starts or wakes a metered session.
+The public health pages do not schedule model inference. A failed dependency
+or certificate check must remain visible, not turn into a canned success.
+
+The release check also tests the intended code revision, current certificate
+validity, both actual API paths, an expected denial and actual Monitor rows.
+See the [deployment guide](../operations/deploy.md).

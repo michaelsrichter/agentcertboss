@@ -101,6 +101,7 @@ pnpm-debug.log*
 coverage/
 **/coverage.json
 backend/AgentCertBoss.Api/wwwroot/
+backend/CertificateAgent/wwwroot/
 .artifacts/
 *.local
 

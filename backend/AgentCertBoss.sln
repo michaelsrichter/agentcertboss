@@ -7,6 +7,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgentCertBoss.Api", "AgentC
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgentCertBoss.Tests", "AgentCertBoss.Tests\AgentCertBoss.Tests.csproj", "{A2B55092-8088-4277-A159-2A1850CAEAF5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CertificateAgent", "CertificateAgent\CertificateAgent.csproj", "{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CertificateAgent.Tests", "CertificateAgent.Tests\CertificateAgent.Tests.csproj", "{1C740D5D-348F-44A8-985E-5F24F421EE67}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +45,30 @@ Global
 		{A2B55092-8088-4277-A159-2A1850CAEAF5}.Release|x64.Build.0 = Release|Any CPU
 		{A2B55092-8088-4277-A159-2A1850CAEAF5}.Release|x86.ActiveCfg = Release|Any CPU
 		{A2B55092-8088-4277-A159-2A1850CAEAF5}.Release|x86.Build.0 = Release|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Debug|x64.Build.0 = Debug|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Debug|x86.Build.0 = Debug|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Release|x64.ActiveCfg = Release|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Release|x64.Build.0 = Release|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Release|x86.ActiveCfg = Release|Any CPU
+		{F45FC444-8E24-4B7A-BD19-D37A01C0CF92}.Release|x86.Build.0 = Release|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Debug|x64.Build.0 = Debug|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Debug|x86.Build.0 = Debug|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Release|x64.ActiveCfg = Release|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Release|x64.Build.0 = Release|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Release|x86.ActiveCfg = Release|Any CPU
+		{1C740D5D-348F-44A8-985E-5F24F421EE67}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

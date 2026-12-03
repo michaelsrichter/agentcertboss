@@ -1,7 +1,4 @@
 /* The app owns the shared color tokens. Documentation adds reading layouts only. */
-:root:not([data-theme]){color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){color:#e1ede9;background:#102024;--surface:#192e32;--muted:#aec4c5;--border:#395256;--accent:#76debf;--soft:#22443e;--danger:#ffacb4;--shadow:none;color-scheme:dark}}
-:root[data-theme=dark]{color-scheme:dark}
 .docs-layout{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1440px;margin:auto;gap:24px;padding:28px 24px}
 .docs-sidebar{font-size:.88rem;border-right:1px solid var(--border);padding:12px 20px 24px 0;min-width:0}
 .docs-sidebar nav,.docs-main>nav{display:block}

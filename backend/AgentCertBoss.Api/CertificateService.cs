@@ -24,7 +24,7 @@ public sealed class CertificateService(
         ValidateEnrollment(request);
         using var certificate = authority.CreateClientCertificate(
             request.CsrBase64, request.Subject, request.Policy, request.San);
-        var record = CreateRecord(certificate, request.Agent, request.Metadata, "issued");
+        var record = CreateRecord(certificate, request.Owner, request.Metadata, "issued");
         await store.UpdateAsync(state =>
         {
             var updated = state with
@@ -38,15 +38,15 @@ public sealed class CertificateService(
     }
 
     public async Task<IReadOnlyList<CertificateRecord>> ListAsync(
-        string? agentIdentityId,
-        string? blueprintId,
+        string? ownerReference,
+        string? useCase,
         string? status,
         CancellationToken cancellationToken = default)
     {
         var certificates = (await RefreshExpiredAsync(cancellationToken)).Certificates;
         return certificates
-            .Where(record => agentIdentityId is null || record.Agent.AgentIdentityId == agentIdentityId)
-            .Where(record => blueprintId is null || record.Agent.AgentIdentityBlueprintId == blueprintId)
+            .Where(record => ownerReference is null || record.Owner?.Reference == ownerReference)
+            .Where(record => useCase is null || record.Owner?.UseCase == useCase)
             .Where(record => status is null || record.Status.Equals(status, StringComparison.OrdinalIgnoreCase))
             .ToArray();
     }
@@ -103,6 +103,10 @@ public sealed class CertificateService(
         CsrRenewalRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (request is null || request.Metadata is null)
+        {
+            throw new ApiException(400, "invalid_request", "A renewal request and metadata are required.");
+        }
         var previous = await GetAsync(certificateId, cancellationToken);
         if (previous.Status is "revoked" or "retired" or "expired")
         {
@@ -123,22 +127,32 @@ public sealed class CertificateService(
             KeyLength = previousPublicKey.KeySize,
             ValidityDays = 30
         };
-        using var renewedCertificate = authority.CreateClientCertificate(
-            request.CsrBase64,
-            request.Subject ?? previous.Subject,
-            policy,
-            request.San ?? []);
-        var metadata = new Dictionary<string, string>(previous.Metadata, StringComparer.Ordinal)
+        var enrollment = new CsrEnrollmentRequest
         {
-            ["renewalReason"] = request.Reason
+            CsrBase64 = request.CsrBase64,
+            Subject = request.Subject ?? previous.Subject,
+            San = request.San ?? CertificateAuthority.GetSubjectAlternativeNames(previousCertificate),
+            Owner = previous.Owner,
+            Policy = policy,
+            Metadata = request.Metadata
         };
-        ValidateMetadata(request.Metadata);
+        ValidateEnrollment(enrollment);
+        using var renewedCertificate = authority.CreateClientCertificate(
+            enrollment.CsrBase64, enrollment.Subject, policy, enrollment.San);
+        using var renewedPublicKey = renewedCertificate.GetRSAPublicKey()!;
+        if (previousPublicKey.ExportSubjectPublicKeyInfo().AsSpan()
+            .SequenceEqual(renewedPublicKey.ExportSubjectPublicKeyInfo()))
+        {
+            throw new ApiException(400, "key_reuse_not_allowed", "Create a new key and CSR before renewing the certificate.");
+        }
+        var metadata = new Dictionary<string, string>(previous.Metadata, StringComparer.Ordinal);
         foreach (var item in request.Metadata)
         {
             metadata[item.Key] = item.Value;
         }
 
-        var renewed = CreateRecord(renewedCertificate, previous.Agent, metadata, "renewed");
+        ValidateMetadata(metadata);
+        var renewed = CreateRecord(renewedCertificate, previous.Owner, metadata, "renewed");
         await store.UpdateAsync(state =>
         {
             var current = state.Certificates.FirstOrDefault(record => record.CertificateId == certificateId);
@@ -153,9 +167,10 @@ public sealed class CertificateService(
 
             var updated = state with
             {
+                // Keep both public certificates active until the caller retires the old one.
                 Certificates = [renewed, .. state.Certificates],
                 Events = AddEvent(state.Events, renewed, "renewed",
-                    $"Certificate renewed with a new key; the previous certificate remains active.")
+                    $"Certificate renewed for reason {request.Reason}; the previous certificate remains active.")
             };
             return (updated, true);
         }, cancellationToken);
@@ -167,7 +182,7 @@ public sealed class CertificateService(
         RevokeCertificateRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!RevokeReasons.Contains(request.Reason))
+        if (request is null || !RevokeReasons.Contains(request.Reason))
         {
             throw new ApiException(400, "invalid_revocation_reason", "Choose a supported certificate lifecycle reason.");
         }
@@ -233,10 +248,11 @@ public sealed class CertificateService(
 
     private CertificateRecord CreateRecord(
         X509Certificate2 certificate,
-        AgentMetadata agent,
+        CertificateOwner owner,
         Dictionary<string, string> metadata,
         string status)
     {
+        // A CSR contains only a public key. Never persist or return a caller's private key.
         return new CertificateRecord
         {
             CertificateId = $"cert_{Guid.NewGuid():N}",
@@ -250,8 +266,8 @@ public sealed class CertificateService(
             ChainPem = [authority.GetCaCertificatePem()],
             NotBefore = new DateTimeOffset(certificate.NotBefore.ToUniversalTime()),
             NotAfter = new DateTimeOffset(certificate.NotAfter.ToUniversalTime()),
-            Agent = agent,
-            Metadata = metadata
+            Owner = owner,
+            Metadata = new Dictionary<string, string>(metadata, StringComparer.Ordinal)
         };
     }
 
@@ -298,7 +314,7 @@ public sealed class CertificateService(
             Timestamp = timeProvider.GetUtcNow(),
             EventType = eventType,
             CertificateId = record.CertificateId,
-            AgentIdentityId = record.Agent.AgentIdentityId,
+            OwnerReference = record.Owner?.Reference ?? "",
             Detail = detail
         };
         return [next, .. events.Take(999)];
@@ -311,12 +327,12 @@ public sealed class CertificateService(
             throw new ApiException(400, "invalid_request", "An enrollment request body is required.");
         }
 
-        if (request.Agent is null ||
+        if (request.Owner is null ||
             request.Policy is null ||
             request.Metadata is null ||
             request.San is null)
         {
-            throw new ApiException(400, "invalid_request", "Agent, policy, metadata, and subject names must not be null.");
+            throw new ApiException(400, "invalid_request", "Owner, policy, metadata, and subject names must not be null.");
         }
 
         if (string.IsNullOrWhiteSpace(request.CsrBase64) || string.IsNullOrWhiteSpace(request.Subject))
@@ -324,43 +340,32 @@ public sealed class CertificateService(
             throw new ApiException(400, "invalid_request", "A CSR and subject are required.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Agent.AgentName) ||
-            string.IsNullOrWhiteSpace(request.Agent.AgentIdentityId) ||
-            string.IsNullOrWhiteSpace(request.Agent.AgentIdentityBlueprintId) ||
-            string.IsNullOrWhiteSpace(request.Agent.Sponsor))
+        if (string.IsNullOrWhiteSpace(request.Owner.Name) ||
+            string.IsNullOrWhiteSpace(request.Owner.Reference) ||
+            request.Owner.UseCase is not ("service" or "device" or "automation"))
         {
-            throw new ApiException(400, "invalid_agent", "Agent name, identity IDs, and sponsor alias are required.");
+            throw new ApiException(400, "invalid_owner", "Provide a workload name, a reference, and a use case: service, device, or automation.");
         }
 
+        if (request.Owner.Name.Contains('@') || request.Owner.Reference.Contains('@') ||
+            request.Owner.Reference.Contains("://", StringComparison.Ordinal))
+        {
+            throw new ApiException(400, "personal_data_not_allowed", "Use a workload name and reference, not contact details or a URL.");
+        }
         if (!System.Text.RegularExpressions.Regex.IsMatch(
-                request.Agent.AgentName, "^[a-zA-Z0-9-]{1,128}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant) ||
-            request.Subject != $"CN={request.Agent.AgentName}")
+                request.Owner.Name, "^[a-zA-Z0-9-]{1,128}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant) ||
+            request.Subject != $"CN={request.Owner.Name}")
         {
-            throw new ApiException(400, "invalid_subject", "Use a simple agent name as the certificate subject.");
+            throw new ApiException(400, "invalid_subject", "The subject must be CN= followed by the workload name.");
+        }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(
+                request.Owner.Reference, "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+        {
+            throw new ApiException(400, "invalid_owner", "Use a short, non-identifying workload reference with letters, digits, dots, colons, hyphens, or underscores.");
         }
 
-        if (request.Agent.AgentName.Length > 128 ||
-            request.Agent.AgentIdentityId.Length > 128 ||
-            request.Agent.AgentIdentityBlueprintId.Length > 128 ||
-            request.Agent.Sponsor.Length > 80 ||
-            request.Agent.Owner?.Length > 80)
-        {
-            throw new ApiException(400, "invalid_agent", "Agent metadata exceeds the allowed length.");
-        }
-
-        if (request.Agent.Sponsor.Contains('@') || request.Agent.Owner?.Contains('@') == true)
-        {
-            throw new ApiException(400, "personal_data_not_allowed", "Use a non-identifying sponsor or owner alias, not an email address.");
-        }
-
-        if (request.Agent.AgentName.Contains('@') ||
-            request.Agent.AgentIdentityId.Contains('@') ||
-            request.Agent.AgentIdentityBlueprintId.Contains('@'))
-        {
-            throw new ApiException(400, "personal_data_not_allowed", "Agent names and IDs must not contain contact details.");
-        }
-
-        if (request.Policy.Template != "EntraAgentClientAuth" ||
+        if (request.Policy.Template != "ClientAuthentication" ||
             request.Policy.KeyLength is not (2048 or 3072 or 4096) ||
             request.Policy.KeyType != "RSA" ||
             request.Policy.ExportablePrivateKey)
@@ -371,17 +376,10 @@ public sealed class CertificateService(
         ValidateMetadata(request.Metadata);
 
         if (request.San.Length > 10 || request.San.Any(value =>
-                string.IsNullOrWhiteSpace(value) || value.Length > 255 || value.Contains('@')))
+                string.IsNullOrWhiteSpace(value) || value.Length > 255 || value.Contains('@') ||
+                value.Any(char.IsControl)))
         {
             throw new ApiException(400, "invalid_san", "Use up to 10 short, non-identifying subject alternative names.");
-        }
-
-        var agentSan = $"URI:agentid://{request.Agent.AgentName}";
-        if (!request.San.Any(san =>
-                san.TrimEnd('/').Equals(agentSan, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new ApiException(400, "agent_san_required",
-                "The CSR must include the agent identity URI that matches the agent name.");
         }
     }
 
@@ -390,8 +388,8 @@ public sealed class CertificateService(
         var permittedMetadata = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
             ["businessUnit"] = new(["Demo"]),
-            ["workloadType"] = new(["FoundryAgent"]),
-            ["environment"] = new(["local-demo", "test"])
+            ["workloadType"] = new(["service", "device", "automation"]),
+            ["environment"] = new(["local-demo", "azure-demo", "test"])
         };
 
         if (metadata.Count > 3 ||

@@ -8,7 +8,7 @@ using OpenTelemetry;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
-namespace AgentCertBoss.Api;
+namespace CertificateAgent;
 
 public sealed record RequestLogRow(
     DateTimeOffset Time, string TraceId, string Step, string Flow,
@@ -16,8 +16,8 @@ public sealed record RequestLogRow(
 
 public sealed class RequestTelemetry : IDisposable
 {
-    public const string SourceName = "AgentCertBoss.SafeRequests";
-    public const string ServiceName = "agentcertboss-runtime";
+    public const string SourceName = "CertificateAgent.SafeRequests";
+    public const string ServiceName = "certificate-agent-runtime";
     public static readonly string[] SavedFields =
         ["time", "traceId", "step", "flow", "statusCode", "durationMs", "outcome", "release"];
     private readonly ActivitySource _source = new(SourceName);
@@ -30,23 +30,23 @@ public sealed class RequestTelemetry : IDisposable
     {
         Enabled = enabled;
         Release = System.Text.RegularExpressions.Regex.IsMatch(release, "^[a-f0-9]{7,64}$") ? release : "local";
+        var builder = Sdk.CreateTracerProviderBuilder()
+            .SetResourceBuilder(ResourceBuilder.CreateEmpty().AddService(ServiceName, serviceVersion: Release))
+            .SetSampler(new AlwaysOnSampler())
+            .AddSource(SourceName);
         if (enabled)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
             ArgumentNullException.ThrowIfNull(credential);
-            _provider = Sdk.CreateTracerProviderBuilder()
-                .SetResourceBuilder(ResourceBuilder.CreateEmpty().AddService(ServiceName, serviceVersion: Release))
-                .SetSampler(new AlwaysOnSampler())
-                .AddSource(SourceName)
-                .AddAzureMonitorTraceExporter(options =>
+            builder.AddAzureMonitorTraceExporter(options =>
                 {
                     options.ConnectionString = connectionString;
                     options.Credential = credential;
                     options.SamplingRatio = 1;
                     options.DisableOfflineStorage = true;
-                })
-                .Build();
+                });
         }
+        _provider = builder.Build();
     }
 
     public static RequestTelemetry FromEnvironment(string webRoot)
@@ -62,17 +62,13 @@ public sealed class RequestTelemetry : IDisposable
         }
         TokenCredential? credential = enabled ? CreateCredential() : null;
         return new RequestTelemetry(enabled, release,
-            Environment.GetEnvironmentVariable("APPLICATIONINSIGHTS_CONNECTION_STRING"), credential);
+            Environment.GetEnvironmentVariable("CERTAGENT_MONITOR_CONNECTION_STRING") ??
+                Environment.GetEnvironmentVariable("APPLICATIONINSIGHTS_CONNECTION_STRING"), credential);
     }
 
-    public static TokenCredential CreateCredential() =>
-        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME"))
-            ? new AzureCliCredential()
-            : new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(
-                Environment.GetEnvironmentVariable("FOUNDRY_CALLER_CLIENT_ID")
-                    ?? throw new InvalidOperationException("Set the hosting managed identity before enabling request logs.")));
+    public static TokenCredential CreateCredential() => new DefaultAzureCredential();
 
-    public RequestLogScope Start()
+    public RequestLogScope Start(string flow = "both")
     {
         var caller = Activity.Current;
         Activity? activity = null;
@@ -81,7 +77,7 @@ public sealed class RequestTelemetry : IDisposable
             // Inbound trace state and baggage are caller-controlled, so start a fresh log context.
             Activity.Current = null;
             activity = _source.StartActivity("invoke_agent", ActivityKind.Internal);
-            return new RequestLogScope(this, activity, activity?.TraceId ?? ActivityTraceId.CreateRandom(), caller);
+            return new RequestLogScope(this, activity, activity?.TraceId ?? ActivityTraceId.CreateRandom(), caller, flow);
         }
         finally
         {
@@ -91,20 +87,23 @@ public sealed class RequestTelemetry : IDisposable
 
     public IReadOnlyList<RequestLogRow> Recent() => _recent.Reverse().Take(50).ToArray();
 
-    internal void RecordFlow(ActivityTraceId traceId, bool tokenFlow, int statusCode, TimeSpan duration)
+    internal string RecordFlow(ActivityTraceId traceId, bool tokenFlow, int statusCode, TimeSpan duration)
     {
         using var span = _source.StartActivity("certificate_flow", ActivityKind.Internal,
             Activity.Current?.Context ?? default, startTime: DateTimeOffset.UtcNow - duration);
         Write(span, traceId, "access_check", tokenFlow ? "entra_token" : "direct_mtls", statusCode, duration,
             Outcome(statusCode));
+        return span?.SpanId.ToHexString() ?? throw new InvalidOperationException("The request trace listener is not running.");
     }
 
     internal void Complete(Activity? activity, ActivityTraceId traceId, TimeSpan duration,
-        int? tokenStatus, int? mtlsStatus)
+        int? tokenStatus, int? mtlsStatus, string flow)
     {
-        var outcome = tokenStatus is null || mtlsStatus is null ? "request_failed" :
-            tokenStatus is >= 200 and < 300 && mtlsStatus is >= 200 and < 300 ? "allowed" : "access_failed";
-        Write(activity, traceId, "agent_request", "both", 0, duration, outcome);
+        var missing = flow != "mtls" && tokenStatus is null || flow != "token" && mtlsStatus is null;
+        var allowed = (flow == "mtls" || tokenStatus is >= 200 and < 300) &&
+            (flow == "token" || mtlsStatus is >= 200 and < 300);
+        var outcome = missing ? "request_failed" : allowed ? "allowed" : "access_failed";
+        Write(activity, traceId, "agent_request", flow switch { "token" => "entra_token", "mtls" => "direct_mtls", _ => "both" }, 0, duration, outcome);
     }
 
     private static string Outcome(int statusCode) => statusCode switch
@@ -141,7 +140,7 @@ public sealed class RequestTelemetry : IDisposable
 }
 
 public sealed class RequestLogScope(
-    RequestTelemetry owner, Activity? activity, ActivityTraceId traceId, Activity? caller) : IDisposable
+    RequestTelemetry owner, Activity? activity, ActivityTraceId traceId, Activity? caller, string flow) : IDisposable
 {
     private readonly long _started = Stopwatch.GetTimestamp();
     private int? _tokenStatus;
@@ -151,16 +150,16 @@ public sealed class RequestLogScope(
 
     public void MarkCompleted() => _completed = true;
 
-    public void Flow(bool tokenFlow, int statusCode, TimeSpan duration)
+    public string Flow(bool tokenFlow, int statusCode, TimeSpan duration)
     {
         if (tokenFlow) { _tokenStatus = statusCode; } else { _mtlsStatus = statusCode; }
-        owner.RecordFlow(traceId, tokenFlow, statusCode, duration);
+        return owner.RecordFlow(traceId, tokenFlow, statusCode, duration);
     }
 
     public void Dispose()
     {
         owner.Complete(activity, traceId, Stopwatch.GetElapsedTime(_started),
-            _completed ? _tokenStatus : null, _completed ? _mtlsStatus : null);
+            _completed ? _tokenStatus : null, _completed ? _mtlsStatus : null, flow);
         activity?.Dispose();
         Activity.Current = caller;
     }

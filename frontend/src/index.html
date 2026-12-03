@@ -1,37 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="certboss">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Agent Cert Boss | PKI mock &amp; agent workspace</title>
+  <title>Agent Cert Boss | Certificate lifecycle service</title>
+  <script src="/shared/theme.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <script type="module" src="/app.mjs"></script>
+  <script type="module" src="/assets/app.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <a class="brand" href="/"><span class="mark" aria-hidden="true">AC</span><span>Agent Cert Boss<small>CERTIFICATE CONTROL / DEMO</small></span></a>
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">AC</span><span>Agent Cert Boss<small>CERTIFICATE LIFECYCLE SERVICE</small></span></a>
     <nav aria-label="Main navigation">
-      <a href="/" data-route="/">PKI console</a>
-      <a href="/foundry" data-route="/foundry">Agent experience</a>
-      <a href="/monitor" data-route="/monitor">Request logs</a>
-      <a href="/agent" data-route="/agent">Scripted lab</a>
+      <a href="/" data-route="/">Certificates</a>
       <a href="/about" data-route="/about">How it works</a>
       <a href="/status" data-route="/status">Health</a>
+      <a href="/reference" data-route="/reference">Docs</a>
     </nav>
     <button id="theme" class="secondary" type="button">Dark mode</button>
     <a href="/logout">Sign out</a>
   </header>
-  <div class="notice"><strong>For demo purposes only</strong><span>The certificate admin screen is a mock. Certificates and access checks are real. Demo devices only.</span></div>
+  <div class="notice"><strong>For demo purposes only</strong><span>Mock certificate service. Real demo signatures. Made-up systems only.</span></div>
   <main id="main" tabindex="-1">
     <div id="error" role="alert" hidden></div>
-    <div id="content" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div id="content" aria-busy="true"><div class="skeleton" aria-label="Loading certificate service"></div></div>
   </main>
   <footer>
-    <div><strong>Agent Cert Boss</strong><p>Explore how short-lived certificates control an agent's access. <a href="/monitor">See request logs and what they exclude.</a></p></div>
-    <div class="footer-links"><a href="/about#privacy">Privacy</a><a href="/about#terms">Terms of use</a><a href="/about">How this was built</a><a href="/reference">Technical documentation</a><a href="/reference/docs/code-tour.html">HTML code tour</a><a href="/reference/docs/api/authentication-stack.html">API / SDK inventory</a><a href="https://github.com/michaelsrichter/agentcertboss">GitHub source</a><a href="https://learn.microsoft.com/entra/agent-id/">Microsoft Entra Agent ID</a><a href="https://learn.microsoft.com/azure/ai-foundry/">Microsoft Foundry</a></div>
+    <div><strong>Agent Cert Boss</strong><p>A public certificate service for services, devices, and automation. Owners keep their private keys.</p></div>
+    <div class="footer-links"><a href="/about#privacy">Privacy</a><a href="/about#terms">Terms of use</a><a href="/reference/docs/architecture/overview.html">How this was built</a><a href="/reference">Technical documentation</a><a href="/reference/docs/code-tour.html">Code tour</a><a href="/reference/docs/api/authentication-stack.html">API inventory</a><a href="/reference/docs/cost/README.html">Costs</a><a href="https://github.com/michaelsrichter/agentcertboss">GitHub source</a><a href="https://www.ejbca.org/">About EJBCA (not connected)</a><a href="https://learn.microsoft.com/azure/app-service/">Azure App Service</a><a href="https://www.linkedin.com/in/michaelsrichter/">Author on LinkedIn</a></div>
+    <div class="theme-choices" role="group" aria-label="Light or dark mode"><span>Light or dark mode</span><button class="secondary" data-theme-choice="light">Light</button><button class="secondary" data-theme-choice="dark">Dark</button><button class="secondary" data-theme-choice="auto">Auto</button><small>Auto matches your phone or computer.</small></div>
     <p id="build">Development build. Release details unavailable.</p>
     <small>For demo purposes only. No personal information is needed.</small>
   </footer>

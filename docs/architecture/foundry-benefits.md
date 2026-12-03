@@ -1,114 +1,94 @@
-# Why Foundry and Agent ID?
+# Why hosted code and Agent ID both matter
 
-An assistant can choose which tool to request. It should not choose its own
-permissions. This design keeps the model's behavior separate from the
-identity checks protecting the tool.
+Foundry runs the agent's code. Entra tells the maintenance API which workload
+is asking for access. The certificate service does neither job.
 
-**Terms used on this page:** An application programming interface (API)
-handles requests from software. Mutual Transport Layer Security (mTLS)
-checks certificates on both sides of a secure connection. Loopback means the
-connection stays inside the server. A tenant is an organization directory.
-An access token is a signed proof used to ask for access, not a private key.
+**Microsoft Agent Framework** is the .NET library used to build the agent and
+its approved tool. **Foundry Agent Service** hosts that application process.
+**Microsoft Entra Agent ID** supplies a directory identity. **Microsoft Graph**
+manages directory records. An **API**, or application programming interface,
+accepts requests from software.
 
-**Verified in the personal deployment:** Foundry agent version 1 requested the
-approved function; its tool used a blueprint-registered certificate to obtain
-the child Agent ID token and call the maintenance API with HTTP 200. The same
-certificate also passed real loopback mTLS with HTTP 200. Maintenance data
-is synthetic; the model, directory identity, certificate and authentication
-are real. [Evidence and remaining limits](../operations/known-issues.md).
+## What Foundry contributes
 
-## Concepts in plain language
+The hosted .NET process owns key creation, certificate requests, protected
+storage access, and tool execution. The portal only forwards commands. This
+avoids a misleading design where a local website owns the key but calls a
+remote model “a hosted agent.”
 
-**Microsoft Foundry** hosts the configured model and prompt agent. A prompt
-agent combines instructions, a model and a set of tools. The application still
-implements and authorizes each tool; managed hosting does not make a tool safe
-automatically.
+The model provides a short explanation of a made-up maintenance result.
+The approved tool runs the security-sensitive work. Tool code, not model
+prose, chooses the allowed target and the selected certificate.
 
-**Microsoft Entra Agent ID** gives an AI agent a directory identity. The
-**blueprint** is its parent identity template; the **child Agent ID** identifies
-the particular downstream caller. The API checks that caller instead of trusting
-a name written in a prompt.
+The compiled implementation calls `.AsAIAgent` and `.RunAsync` in
+`FrameworkReasoner.cs`. The root `azure.yaml` deploys .NET 10 hosted code
+using Invocations 2.0, not a prompt-agent definition. The
+[API inventory](../api/authentication-stack.md#compiled-runtime-and-package-versions)
+records the tested preview package versions and dependency limits.
 
-A **certificate** binds a public key to identity information. Its matching
-**private key** proves ownership. Only the public certificate is registered
-on the blueprint. The private key remains encrypted in the runtime.
+The configured agent and version are visible in technical details. Their
+existence alone does not show the container is running. The status endpoint
+reports active, blocked, or not deployed.
 
-## Benefits and responsibilities
+## What Agent ID contributes
 
-| Concept | Benefit | Responsibility retained by the application |
-|---|---|---|
-| Managed prompt agent | No dedicated hosted-agent container or VM for this prompt loop | Bound tool names and arguments, handle failures, and observe actual model usage |
-| Dedicated Foundry account and project | Clear resource ownership and demo billing scope | Configure access, keep filters enabled, and monitor costs |
-| Blueprint certificate | No shared client secret in agent code; Entra verifies a private-key signature | Protect private keys, register public bytes, and verify real token acceptance |
-| Distinct child Agent ID | Authorize one agent without allowing every agent | Check exact child identity, audience, role, issuer, signature and expiry |
-| Rotation with overlap | Replace credentials without removing the only working key | Verify replacement before cutover; reconcile directory writes explicitly |
-| API-side enforcement | Prompt text cannot grant permission or change the allowed identity | Reject unauthorized callers regardless of what the model says |
-| Visible tool evidence | Visitors can distinguish real authentication from a fluent answer | Show safe IDs, HTTP stages and statuses, never tokens or private keys |
+The chosen user-owned parent blueprint holds the public credential. The child identity is the
+agent authorized for the maintenance API. These are distinct objects, not a
+renamed ordinary application registration.
 
-## The actual identity flow
+This workload pair is explicitly assigned to the hosted demo. Foundry's
+generated platform blueprint credential stays platform-managed. Its private
+certificate is not available for this flow, and this demo does not export or
+replace it.
 
-The new Foundry object model creates the specialized blueprint and child
-identity with the agent. This implementation uses agent API version
-`2025-11-15-preview` and `AgentEndpoints=V1Preview`; no legacy agent publishing
-resource is required.
+The private key signs the parent's short-lived assertion. Entra issues
+parent token T1, then child token T2. The target checks T2 and the child's
+role. Labels inside a certificate do not grant that role.
 
-The runtime, the server code that runs the tool, signs an assertion: a
-short-lived proof made with the certificate's private key. Entra returns
-a first token, T1, for the blueprint. The `fmi_path` field names its child.
-T1 proves identity when the child requests a second token, T2, for the
-maintenance API. That API checks T2 itself. [Follow the exact code](../code-tour.md).
+The agent app, not the generic CA, owns Graph registration and retirement.
+Directory permissions are deployment decisions. No webpage silently grants them.
 
-The earlier FDPO tenant rejected the demo issuer. Moving to a separately
-authorized personal tenant resolved that restriction without changing corporate
-policy or copying corporate keys. A subscription in the same tenant would not
-have solved a tenant-wide issuer policy.
+## What managed identity contributes
 
-Automatic credential management was separately verified: the hosting identity
-uses the documented blueprint PATCH API under the explicitly granted
-`AgentIdentityBlueprint.AddRemoveCreds.All` permission. A replacement worked
-during overlap, then automatic old-key removal produced fresh-token 401 and
-mTLS 403. No broader Graph role or paid license was added.
-The permission is credential-only but **tenant-wide**, not blueprint-scoped.
-Deployment and UI do not grant it silently, and the child never receives it.
-Bootstrap remains an operator step; no expiry scheduler is deployed.
-See [deployment and reconciliation](../operations/deploy.md).
+A **managed identity** is an Azure-managed identity that software uses without
+keeping an Azure password. The runtime uses it to reach configured Azure
+services, such as the model, protected storage, the PKI API, and monitoring.
 
-## Three identities, three jobs
+That platform identity is not the selected workload certificate. A successful
+model call cannot prove that a certificate-backed child token worked.
 
-| Identity | Job | Not equivalent to |
-|---|---|---|
-| Website visitor | Use the shared-password demo UI | An individually audited user or the agent |
-| App Service managed identity | Read permitted Key Vault secrets, invoke Foundry and explicitly authorized credential-only Graph management | The child caller of the maintenance API |
-| Child Agent ID | Call the API with its assigned `Maintenance.Execute` role | The blueprint or website visitor |
+## What two flows teach
 
-## Why keep both authentication paths?
+- Flow A exchanges proof of key possession for a child bearer token, a signed
+  value presented to the API.
+- Flow B proves possession of the same key during a separate network mTLS
+  handshake. Mutual TLS checks certificates on both sides of the connection.
+- Each has independent results and trace links. One success says nothing about
+  the other flow.
 
-**Entra tokens** give the API a directory caller, audience and role. A
-downstream service receives a token rather than the certificate's private
-key. Directory setup, consent and token-lifetime behavior still matter.
+The CA can also serve unrelated devices, services, and automation. Replacing
+the agent app should not require changing its certificate policy.
 
-**Direct mTLS** proves certificate ownership during a TLS connection and
-checks local inventory on each request. It demonstrates immediate local
-retirement. This listener runs only on port 8443 inside the host; it is not
-an external certificate gateway.
+## What this demo does not prove
 
-Success on one path does not prove the other. Removing a certificate stops
-new tokens after propagation, not access tokens already issued. The demo
-shows transport evidence separately from the model's final answer.
+The EJBCA integration is mocked. No production hardware key protection,
+online certificate status service, or published revocation list is connected.
+Maintenance data is simulated. Protected demo storage is not a complete
+enterprise key-management design.
 
-## Deliberate limits
+The new hosted design has no automatic deployment-success claim. Use a fresh
+run, its per-flow evidence, and stored Azure Monitor records. A trace ID alone
+is not stored proof.
 
-This is not a production certificate authority (CA), hardware security module
-(HSM) key store, or unattended renewal service. An HSM protects keys in dedicated
-hardware. One worker stores the files; multiple servers do not share a database.
-All password holders share demo permissions. Corporate-approved certificate
-issuance and a public entry point for external-agent mTLS are future work.
-Costs are estimated, not capped by an Azure budget.
+The hosted deployment is still in progress at the 3 December 2026 checkpoint.
+Its new Key Vault uses a public network endpoint because the old private
+vault is unreachable from hosting. Entra roles still protect the exact state
+secret, but the missing private path is a documented network gap.
 
-## Official reading
+Official references:
 
-- [Microsoft Foundry](https://learn.microsoft.com/azure/ai-foundry/what-is-azure-ai-foundry)
-- [Microsoft Entra Agent ID](https://learn.microsoft.com/entra/agent-id/)
-- [Blueprint update and credential-only permissions](https://learn.microsoft.com/graph/api/agentidentityblueprint-update?view=graph-rest-1.0)
-- [Architecture maps](diagram.md)
-- [Cost planning](../cost/README.md)
+- [Microsoft Agent Framework](https://learn.microsoft.com/agent-framework/)
+- [Foundry hosted agents](https://learn.microsoft.com/azure/ai-foundry/agents/concepts/hosted-agents)
+- [Entra Agent ID](https://learn.microsoft.com/entra/agent-id/)
+- [Microsoft Graph](https://learn.microsoft.com/graph/overview)
+- [Azure managed identities](https://learn.microsoft.com/entra/identity/managed-identities-azure-resources/overview)

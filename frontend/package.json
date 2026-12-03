@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "lint": "node --check src/app.mjs && node --check src/foundry.mjs && node --check src/monitor.mjs && node --check src/docs-ui.mjs && node --check docs-build.mjs && node --check build.mjs",
+    "lint": "node --check src/app.mjs && node --check agent/app.mjs && node --check agent/monitor.mjs && node --check shared/common.mjs && node --check shared/theme.js && node --check src/docs-ui.mjs && node --check docs-build.mjs && node --check build.mjs",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=60 --test-coverage-exclude=tests/** --test-coverage-exclude=build.mjs tests/*.test.mjs"
   },
   "devDependencies": {

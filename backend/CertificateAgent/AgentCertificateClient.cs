@@ -9,16 +9,12 @@ using Azure.Core;
 using Azure.Identity;
 using Microsoft.IdentityModel.Tokens;
 
-namespace AgentCertBoss.Api;
+namespace CertificateAgent;
 
-public sealed class AgentCertificateClient(HttpClient client, FoundryOptions options, TokenCredential? graphCredential = null)
+public sealed class AgentCertificateClient(HttpClient client, AgentOptions options, TokenCredential? graphCredential = null)
 {
     private readonly TokenCredential _graphCredential = graphCredential ??
-        (!options.Enabled || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME"))
-            ? new AzureCliCredential()
-            : new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(
-                Environment.GetEnvironmentVariable("FOUNDRY_CALLER_CLIENT_ID")
-                    ?? throw new InvalidOperationException("Set FOUNDRY_CALLER_CLIENT_ID to the hosting managed identity client ID."))));
+        new DefaultAzureCredential();
 
     public async Task<object> DiagnoseGraphAsync(X509Certificate2 certificate, CancellationToken cancellationToken)
     {
@@ -29,7 +25,7 @@ public sealed class AgentCertificateClient(HttpClient client, FoundryOptions opt
         foreach (var (caller, bearer) in new[] { ("hosting-managed-identity", management.Token), ("blueprint-certificate", blueprint) })
         {
             using var request = new HttpRequestMessage(HttpMethod.Get,
-                $"https://graph.microsoft.com/v1.0/applications/{options.BlueprintId}?$select=id");
+                $"https://graph.microsoft.com/v1.0/applications/{options.BlueprintObjectId}?$select=id");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             using var response = await client.SendAsync(request, cancellationToken);
             var json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
@@ -49,6 +45,8 @@ public sealed class AgentCertificateClient(HttpClient client, FoundryOptions opt
 
     public async Task<string> AgentTokenAsync(X509Certificate2 certificate, CancellationToken cancellationToken)
     {
+        // The parent blueprint trusts the public certificate. Only this process holds
+        // its private key. T1 names the child, then T2 carries the child's API role.
         var exchange = await BlueprintTokenAsync(certificate, "api://AzureADTokenExchange/.default",
             options.AgentIdentityId, cancellationToken);
         return await TokenAsync(new Dictionary<string, string>
@@ -80,6 +78,19 @@ public sealed class AgentCertificateClient(HttpClient client, FoundryOptions opt
         return added;
     }
 
+    public async Task RegisterInitialAsync(X509Certificate2 certificate, Guid keyId, CancellationToken ct)
+    {
+        // Initial enrollment has no earlier certificate to sign with. The host's
+        // credential-only Graph permission authorizes this explicit bootstrap.
+        // Read and preserve every other public key owned by the platform.
+        var (snapshot, etag) = await ReadKeysAsync(ct);
+        var bytes = Convert.ToBase64String(certificate.RawData);
+        var existing = snapshot.Where(key => key.GetProperty("key").GetString() == bytes).ToArray();
+        if (existing.Length == 1 && existing[0].GetProperty("keyId").GetGuid() == keyId) { return; }
+        if (existing.Length > 0) { throw CredentialConflict("Reconcile the existing public certificate's exact Graph key ID before retrying."); }
+        await WriteKeysAsync([.. snapshot, JsonSerializer.SerializeToElement(PublicKey(certificate, keyId))], etag, ct);
+    }
+
     public async Task RemoveKeyAsync(X509Certificate2 signer, Guid keyId, CancellationToken cancellationToken)
     {
         _ = await AgentTokenAsync(signer, cancellationToken);
@@ -101,7 +112,7 @@ public sealed class AgentCertificateClient(HttpClient client, FoundryOptions opt
         var response = await GraphAsync(HttpMethod.Get, "?$select=id,appId,keyCredentials", null, null, cancellationToken);
         if (!response.Body.TryGetProperty("@odata.type", out var type) ||
             type.GetString() != "#microsoft.graph.agentIdentityBlueprint" ||
-            response.Body.GetProperty("id").GetString() != options.BlueprintId ||
+            response.Body.GetProperty("id").GetString() != options.BlueprintObjectId ||
             response.Body.GetProperty("appId").GetString() != options.BlueprintId)
         {
             throw CredentialConflict("Graph did not confirm the configured specialized blueprint.");
@@ -170,6 +181,8 @@ public sealed class AgentCertificateClient(HttpClient client, FoundryOptions opt
     private Task<string> BlueprintTokenAsync(X509Certificate2 certificate, string scope,
         string? agentId, CancellationToken cancellationToken)
     {
+        // fmi_path selects a child Agent ID. A certificate subject or SAN is not
+        // directory authorization and cannot replace this signed token exchange.
         var form = new Dictionary<string, string>
         {
             ["client_id"] = options.BlueprintId,
@@ -206,7 +219,7 @@ public sealed class AgentCertificateClient(HttpClient client, FoundryOptions opt
         var token = await _graphCredential.GetTokenAsync(
             new TokenRequestContext(["https://graph.microsoft.com/.default"]), cancellationToken);
         using var request = new HttpRequestMessage(method,
-            $"https://graph.microsoft.com/v1.0/applications/{options.BlueprintId}{suffix}");
+            $"https://graph.microsoft.com/v1.0/applications/{options.BlueprintObjectId}{suffix}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
         if (body is not null) { request.Content = JsonContent.Create(body); }
         if (etag is not null) { request.Headers.TryAddWithoutValidation("If-Match", etag); }

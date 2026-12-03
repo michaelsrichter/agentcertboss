@@ -1,39 +1,50 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
-#
-# Retained template infrastructure, NOT the application deployment entry point.
-# Use tools/deploy-web.ps1 for the authenticated App Service web demo.
-# Do not run azd up expecting it to deploy the application.
-name: agentcertboss-certificate-demo
-metadata:
-  template: eps-demos-template@0.1.0
+# Hosted code is deployed to the existing personal Foundry project.
+# tools/deploy-split.ps1 also deploys the separate PKI, portal and target sites.
+requiredVersions:
+  azd: '>=1.36.0'
+  extensions:
+    azure.ai.agents: '>=1.0.0-beta.16'
+name: certificate-agent
+services:
+  certificate-agent:
+    host: azure.ai.agent
+    project: backend/CertificateAgent
+    language: csharp
+    kind: hosted
+    name: certificate-agent
+    description: A certificate-owning maintenance agent with separate Entra token and network mutual TLS checks.
+    codeConfiguration:
+      runtime: dotnet_10
+      entryPoint: CertificateAgent.dll
+      dependencyResolution: remote_build
+    protocols:
+      - protocol: invocations
+        version: 2.0.0
+    sessionConfiguration:
+      idleTimeoutSeconds: 300
+    container:
+      resources:
+        cpu: '0.5'
+        memory: 1Gi
+    env:
+      CERTAGENT_MODE: foundry
+      CERTAGENT_TENANT_ID: ${AZURE_TENANT_ID}
+      CERTAGENT_ID: ${CERTAGENT_ID}
+      CERTAGENT_BLUEPRINT_ID: ${CERTAGENT_BLUEPRINT_ID}
+      CERTAGENT_BLUEPRINT_OBJECT_ID: ${CERTAGENT_BLUEPRINT_OBJECT_ID}
+      CERTAGENT_API_AUDIENCE: ${CERTAGENT_API_AUDIENCE}
+      CERTAGENT_PKI_AUDIENCE: ${CERTAGENT_PKI_AUDIENCE}
+      CERTAGENT_PKI_URL: ${CERTAGENT_PKI_URL}
+      CERTAGENT_MAINTENANCE_URL: ${CERTAGENT_MAINTENANCE_URL}
+      CERTAGENT_VAULT_URL: ${CERTAGENT_VAULT_URL}
+      CERTAGENT_WORKSPACE_RESOURCE_ID: ${CERTAGENT_WORKSPACE_RESOURCE_ID}
+      CERT_MONITOR_WORKSPACE_ID: ${CERT_MONITOR_WORKSPACE_ID}
+      AZURE_AI_PROJECT_ENDPOINT: ${AZURE_AI_PROJECT_ENDPOINT}
+      AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+      CERTAGENT_MONITOR_CONNECTION_STRING: ${APPLICATIONINSIGHTS_CONNECTION_STRING}
+      CERT_MONITOR_ENABLED: '1'
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: 'false'
+      AZURE_TRACING_GEN_AI_CONTENT_RECORDING_ENABLED: 'false'
 infra:
-  path: infra
-  module: main
-hooks:
-  preprovision:
-    posix:
-      shell: sh
-      run: infra/hooks/preprovision.sh
-      interactive: false
-      continueOnError: false
-    windows:
-      shell: pwsh
-      run: infra/hooks/preprovision.ps1
-      interactive: false
-      continueOnError: false
-
-# Add one entry per deployable service once the stack is chosen and the
-# matching compute is added to infra/resources.bicep (eps-demo-architecture
-# recommends Static Web Apps + Azure Functions Flex Consumption, or Container
-# Apps — neither is mandated). Example for the SWA + Functions shape:
-#
-# services:
-#   frontend:
-#     project: ./frontend
-#     dist: dist
-#     language: js
-#     host: staticwebapp
-#   backend:
-#     project: ./backend
-#     language: dotnet   # or js / python — whatever backend/ ends up being
-#     host: function
+  provider: microsoft.foundry
+  path: infra/hosted-agent

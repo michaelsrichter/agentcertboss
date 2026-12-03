@@ -3,22 +3,41 @@
   // The PowerShell runner provides the same verbs as the Makefile on Windows.
   "tasks": [
     {
-      "label": "dev",
-      "detail": "Build both web views and run the API (one host)",
+      "label": "web-assets",
       "type": "shell",
-      "command": "pwsh -NoProfile -File .\\tools\\project.ps1 dev",
+      "command": "node .\\frontend\\build.mjs",
+      "problemMatcher": []
+    },
+    {
+      "label": "dev",
+      "detail": "Run the independent green certificate service",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File .\\tools\\project.ps1 dev -Component issuer -SkipWebBuild",
+      "dependsOn": ["web-assets"],
       "isBackground": true,
       "presentation": {
         "panel": "dedicated",
         "group": "stack",
         "reveal": "always"
       },
+      {
+        "label": "dev-agent",
+        "detail": "Run the separate .NET Agent Framework host on port 8090",
+        "type": "shell",
+        "command": "pwsh -NoProfile -File .\\tools\\project.ps1 dev -Component agent -SkipWebBuild",
+        "dependsOn": ["web-assets"],
+        "isBackground": true,
+        "presentation": { "panel": "dedicated", "group": "stack", "reveal": "always" },
+        "icon": { "id": "robot", "color": "terminal.ansiMagenta" },
+        "problemMatcher": []
+      },
       "icon": { "id": "play", "color": "terminal.ansiGreen" },
       "problemMatcher": []
     },
     {
       "label": "Run All",
-      "dependsOn": ["dev"],
+      "dependsOn": ["dev", "dev-agent"],
+      "dependsOrder": "parallel",
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     },

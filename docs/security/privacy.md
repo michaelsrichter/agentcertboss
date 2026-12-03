@@ -1,36 +1,28 @@
-# Privacy and stored data
+# Privacy and saved data
 
-The scripted lab uses synthetic identities; the Foundry view uses real Entra
-agent object IDs with sample asset IDs. The demo does not ask for
-names, email addresses, phone numbers, or other contact details. Sponsor and
-owner fields must be non-identifying aliases. The API rejects email addresses
-and limits metadata to approved demo values.
+Use made-up device names and non-identifying owner aliases. No name, email,
+contact detail, customer data or workplace conversation is needed.
 
-The local inventory stores agent and blueprint IDs, certificate details, and
-lifecycle events. These IDs may identify objects in a real tenant. Keep the
-inventory and client state outside the repository. Do not attach real
-employee, customer, or partner information to a test certificate.
+The generic certificate service saves public certificates and lifecycle events.
+It does not save a consumer's private key or an Entra identity record. The
+separate agent saves its protected credential state in its own Key Vault secret.
+The maintenance API saves public certificate mappings.
 
-The service keeps up to 1,000 lifecycle events. Certificate inventory has no
-automatic retention limit yet. Local certificate lifecycle events are not
-exported as custom telemetry.
+Both portals keep only their host's protected visitor cookie. There is no
+tracking, session replay, advertising or browser model credential.
 
-The hosted app sends a small set of approved request facts to Azure Monitor:
-time, random trace ID, fixed step and flow names, result, duration and release.
-Its logger never receives private keys, passwords, certificates, tokens,
-signed assertions, request content, prompts, answers, or raw error text.
-Broad App Service HTTP, console and authentication exports are disabled.
-Resource audit records and metrics are separate from these safe request logs.
+The request logger sends a fixed list of safe facts to Azure Monitor:
+time, trace ID, flow, step, HTTP status, duration, outcome and release.
+It does not accept credentials, request content, prompts, model replies or raw
+exception messages. Automatic broad HTTP and console exports are disabled.
+See the [complete telemetry contract](../telemetry/events.md).
 
-The [Request logs view](/monitor) reads approved columns back from the dedicated
-workspace through the server. It does not give visitors Azure tokens or let
-them write queries. Local prepared events are clearly separate from cloud
-rows. The workspace keeps data for 30 days. See [the field list and delivery
-checks](../telemetry/events.md), including limits of the credential-marker test.
+An Azure Monitor link includes only a workspace resource address and a query
+for a random trace/span ID. It contains no Azure token. Opening it still
+requires Azure sign-in and workspace read permission. Finding the actual row,
+not merely showing an ID, proves storage.
 
-Foundry receives the synthetic prompt, asset ID, safe tool output, identity
-IDs and public certificate fingerprint. Its response state is governed by
-the Foundry service's data handling and retention policies. This demonstration
-does not implement custom per-conversation deletion or a user-data export
-workflow. The browser saves theme preference locally and uses an encrypted
-session cookie. See [data flow](../architecture/data-flow.md).
+The workspace retains logs for 30 days. A synthetic marker check proves only
+the tested release and query window; it is not a promise about every future
+change or every old Azure log. Delete owned demo resources to end their data
+retention, subject to Azure's Key Vault soft-delete rules.
