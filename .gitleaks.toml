@@ -1,0 +1,26 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Method signature for checking a public certificate, not an API key"
+condition = "AND"
+paths = ['''^backend/AgentCertBoss\.Api/AgentCertificateClient\.cs$''']
+regexTarget = "line"
+regexes = ['''^\s*private static void RequireSigner\(JsonElement\[\] keys, X509Certificate2 signer\)\s*$''']
+
+[[allowlists]]
+description = "Deliberately invalid JWT fixture used to verify redaction of upstream errors"
+condition = "AND"
+paths = ['''^backend/AgentCertBoss\.Tests/FoundryTests\.cs$''']
+regexTarget = "line"
+regexes = ['''^\s*message = "Denied [A-Za-z0-9_.-]+"\s*$''']
+
+[[allowlists]]
+description = "Published Azure built-in Key Vault role IDs, not credentials"
+condition = "AND"
+paths = ['''^infra/web-demo/main\.bicep$''']
+regexTarget = "line"
+regexes = [
+  '''^\s*var secretsUserRole = '4633458b-17de-408a-b874-0445c86b69e6'\s*$''',
+  '''^\s*var secretsOfficerRole = 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7'\s*$'''
+]

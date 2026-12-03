@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  // The PowerShell runner provides the same verbs as the Makefile on Windows.
+  "tasks": [
+    {
+      "label": "dev",
+      "detail": "Build both web views and run the API (one host)",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File .\\tools\\project.ps1 dev",
+      "isBackground": true,
+      "presentation": {
+        "panel": "dedicated",
+        "group": "stack",
+        "reveal": "always"
+      },
+      "icon": { "id": "play", "color": "terminal.ansiGreen" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run All",
+      "dependsOn": ["dev"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "test",
+      "detail": "Run all tests with the coverage gate",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File .\\tools\\project.ps1 test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "lint",
+      "detail": "Lint and format check",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File .\\tools\\project.ps1 lint",
+      "problemMatcher": []
+    },
+    {
+      "label": "deploy",
+      "detail": "Attempt authenticated Azure deployment (see quota blockers)",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File .\\tools\\project.ps1 deploy",
+      "problemMatcher": []
+    }
+  ]
+}

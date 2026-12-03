@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Agent Cert Boss | PKI mock &amp; agent workspace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">AC</span><span>Agent Cert Boss<small>CERTIFICATE CONTROL / DEMO</small></span></a>
+    <nav aria-label="Main navigation">
+      <a href="/" data-route="/">PKI console</a>
+      <a href="/foundry" data-route="/foundry">Agent experience</a>
+      <a href="/agent" data-route="/agent">Scripted lab</a>
+      <a href="/about" data-route="/about">How it works</a>
+      <a href="/status" data-route="/status">Health</a>
+    </nav>
+    <button id="theme" class="secondary" type="button">Dark mode</button>
+    <a href="/logout">Sign out</a>
+  </header>
+  <div class="notice"><strong>For demo purposes only</strong><span>PKI administration is a mock. Certificates and authentication calls are real. Synthetic devices only.</span></div>
+  <main id="main" tabindex="-1">
+    <div id="error" role="alert" hidden></div>
+    <div id="content" aria-busy="true"><div class="skeleton"></div><div class="skeleton"></div></div>
+  </main>
+  <footer>
+    <div><strong>Agent Cert Boss</strong><p>Explore how short-lived certificates control an agent's access.</p></div>
+    <div class="footer-links"><a href="/about#privacy">Privacy</a><a href="/about#terms">Terms of use</a><a href="/about">How this was built</a><a href="/reference">Technical documentation</a><a href="/reference/docs/code-tour.html">HTML code tour</a><a href="/reference/docs/api/authentication-stack.html">API / SDK inventory</a><a href="https://github.com/michaelsrichter/agentcertboss">GitHub source</a><a href="https://learn.microsoft.com/entra/agent-id/">Microsoft Entra Agent ID</a><a href="https://learn.microsoft.com/azure/ai-foundry/">Microsoft Foundry</a></div>
+    <p id="build">Development build. Release details unavailable.</p>
+    <small>For demo purposes only. No personal information is needed.</small>
+  </footer>
+</body>
+</html>

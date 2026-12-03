@@ -1,0 +1,23 @@
+{
+  "$comment": "Model settings for the personal maintenance Foundry prompt agent. Corporate history used gpt-4o-mini; that model now rejects new deployments. Prices below are planning assumptions, not a billing quote.",
+  "roles": {
+    "maintenance": {
+      "description": "Bounded synthetic maintenance tool demonstration.",
+      "deployment": "gpt-4.1-mini",
+      "model": "gpt-4.1-mini",
+      "maxOutputTokens": 800,
+      "temperature": 0.3,
+      "requestTimeoutSeconds": 30,
+      "tokenScope": "https://ai.azure.com/.default",
+      "pricing": {
+        "currency": "USD",
+        "inputPer1MTokens": 0.4,
+        "outputPer1MTokens": 1.6
+      },
+      "prompt": {
+        "systemFile": "config/maintenance-agent.txt",
+        "instruction": "Check the simulated maintenance actions for asset {assetId} using check_maintenance. Report both authentication results."
+      }
+    }
+  }
+}

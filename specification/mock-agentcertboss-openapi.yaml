@@ -1,0 +1,343 @@
+openapi: 3.0.3
+info:
+  title: Mock AgentCertBoss Certificate Management API for Entra Agent ID PoC
+  version: 0.1.0
+  description: >
+    Minimal API contract for a mock service that simulates AgentCertBoss-style
+    certificate enrollment, inventory, renewal, and revocation for Microsoft
+    Entra Agent ID certificate credential automation.
+servers:
+  - url: http://localhost:8088
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /v1/certificates/enroll/csr:
+    post:
+      summary: Enroll a certificate from a CSR
+      description: >
+        Accepts a Base64-encoded CSR and metadata about the Foundry agent,
+        returns a signed certificate and inventory record. The mock may use a
+        local development CA; a real external certificate manager integration
+        could route this to vendor APIs, EJBCA REST, ACME, or another approved
+        CA connector.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsrEnrollmentRequest"
+      responses:
+        "200":
+          description: Certificate issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateRecord"
+  /v1/certificates:
+    get:
+      summary: Search issued certificates
+      parameters:
+        - name: agentIdentityId
+          in: query
+          schema:
+            type: string
+        - name: blueprintId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [issued, renewed, revoked, retired, expired]
+      responses:
+        "200":
+          description: Matching certificates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CertificateRecord"
+  /v1/certificates/{certificateId}:
+    get:
+      summary: Get certificate inventory record
+      parameters:
+        - $ref: "#/components/parameters/CertificateId"
+      responses:
+        "200":
+          description: Certificate record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateRecord"
+  /v1/certificates/{certificateId}/download:
+    post:
+      summary: Download public certificate material
+      parameters:
+        - $ref: "#/components/parameters/CertificateId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  enum: [pem, der, p7b]
+                  default: pem
+                includeChain:
+                  type: boolean
+                  default: true
+      responses:
+        "200":
+          description: Certificate bytes encoded for transport
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateDownloadResponse"
+  /v1/certificates/{certificateId}/renew:
+    post:
+      summary: Renew certificate from a new CSR
+      parameters:
+        - $ref: "#/components/parameters/CertificateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CsrRenewalRequest"
+      responses:
+        "200":
+          description: Replacement certificate issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateRecord"
+  /v1/certificates/{certificateId}/revoke:
+    post:
+      summary: Revoke or retire a certificate
+      parameters:
+        - $ref: "#/components/parameters/CertificateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokeCertificateRequest"
+      responses:
+        "200":
+          description: Certificate status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateRecord"
+  /v1/events:
+    get:
+      summary: List mock certificate lifecycle events
+      responses:
+        "200":
+          description: Event log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CertificateEvent"
+components:
+  parameters:
+    CertificateId:
+      name: certificateId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+    CsrEnrollmentRequest:
+      type: object
+      required:
+        - csrBase64
+        - subject
+        - agent
+        - policy
+      properties:
+        csrBase64:
+          type: string
+          description: Base64-encoded PKCS#10 CSR.
+        subject:
+          type: string
+          example: CN=agentcertboss-maintenance-agent
+        san:
+          type: array
+          items:
+            type: string
+          example:
+            - URI:agentid://agentcertboss-maintenance-agent
+            - DNS:agentcertboss-maintenance-agent.demo.local
+        agent:
+          $ref: "#/components/schemas/AgentMetadata"
+        policy:
+          $ref: "#/components/schemas/CertificatePolicy"
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            businessUnit: Partners
+            workloadType: FoundryAgent
+            environment: PoC
+    CsrRenewalRequest:
+      type: object
+      required: [csrBase64, reason]
+      properties:
+        csrBase64:
+          type: string
+        reason:
+          type: string
+          example: scheduled_rotation
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    RevokeCertificateRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [key_compromise, cessation_of_operation, superseded, privilege_withdrawn, test_cleanup]
+        comment:
+          type: string
+    AgentMetadata:
+      type: object
+      required: [agentName, agentIdentityId, agentIdentityBlueprintId, sponsor]
+      properties:
+        agentName:
+          type: string
+          example: agentcertboss-maintenance-agent
+        foundryProjectEndpoint:
+          type: string
+        agentIdentityId:
+          type: string
+        agentIdentityBlueprintId:
+          type: string
+        sponsor:
+          type: string
+          example: mike.richter@contoso.com
+        owner:
+          type: string
+    CertificatePolicy:
+      type: object
+      properties:
+        template:
+          type: string
+          example: EntraAgentClientAuth
+        keyType:
+          type: string
+          enum: [RSA, EC]
+          default: RSA
+        keyLength:
+          type: integer
+          default: 2048
+        extendedKeyUsage:
+          type: array
+          items:
+            type: string
+          example:
+            - clientAuth
+        validityDays:
+          type: integer
+          default: 30
+        exportablePrivateKey:
+          type: boolean
+          default: false
+    CertificateRecord:
+      type: object
+      required:
+        - certificateId
+        - status
+        - thumbprintSha1
+        - thumbprintSha256
+        - certificatePem
+        - notBefore
+        - notAfter
+      properties:
+        certificateId:
+          type: string
+          example: cert_01HR7X6V6Z4Y5Z7AZ6J8KYF2MJ
+        status:
+          type: string
+          enum: [issued, renewed, revoked, retired, expired]
+        serialNumber:
+          type: string
+        issuer:
+          type: string
+          example: CN=Mock AgentCertBoss PoC Issuing CA
+        subject:
+          type: string
+        thumbprintSha1:
+          type: string
+        thumbprintSha256:
+          type: string
+        certificatePem:
+          type: string
+        chainPem:
+          type: array
+          items:
+            type: string
+        notBefore:
+          type: string
+          format: date-time
+        notAfter:
+          type: string
+          format: date-time
+        agent:
+          $ref: "#/components/schemas/AgentMetadata"
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    CertificateDownloadResponse:
+      type: object
+      required: [certificateId, format, contentBase64]
+      properties:
+        certificateId:
+          type: string
+        format:
+          type: string
+        contentBase64:
+          type: string
+        includeChain:
+          type: boolean
+    CertificateEvent:
+      type: object
+      required: [timestamp, eventType, certificateId]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        eventType:
+          type: string
+          enum: [enrolled, downloaded, renewed, revoked, retired, graph_registered, graph_removed]
+        certificateId:
+          type: string
+        agentIdentityId:
+          type: string
+        detail:
+          type: string

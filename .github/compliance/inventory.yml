@@ -1,0 +1,12 @@
+inventory:
+- source: DirectOwners
+  items:
+  - id: mrichter@microsoft.com
+  - id: ellienosrat@microsoft.com
+  - id: jorgonzalez@microsoft.com
+  - id: thomm@microsoft.com
+  - id: andyhuang@microsoft.com
+  - id: anefedova@microsoft.com
+  - id: agammakkar@microsoft.com
+  - id: yinmelody@microsoft.com
+  isProduction: false

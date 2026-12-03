@@ -1,0 +1,8 @@
+# Code owners for the EPS AI demo-first template and repos generated from it.
+# See https://docs.github.com/articles/about-code-owners
+#
+# Sourced from .github/acl/access.yml (the repo's ACL policy) — kept in sync
+# with that file. Repos generated from this template should update this list
+# to the architect(s) actually building and owning that specific demo.
+
+* @michaelsrichter

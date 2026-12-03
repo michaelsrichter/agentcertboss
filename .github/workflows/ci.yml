@@ -1,0 +1,91 @@
+name: CI
+
+# Repo-hygiene baseline (per eps-demo-repo-hygiene): lint -> build -> test.
+# This application includes both frontend and backend projects. Run both jobs
+# on every push; hashFiles is unavailable in job-level conditions.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FAKE_AI: '1' # mandatory per eps-demo-testing-solid — no real AI calls in CI
+
+jobs:
+  guidance-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate skills, agents, and prompt routing
+        run: python3 tools/validate-guidance.py
+
+  bicep-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Bicep compiles
+        run: |
+          if [ -f infra/main.bicep ]; then
+            az bicep build --file infra/main.bicep --stdout > /dev/null
+          else
+            echo "No infra/main.bicep — skipping."
+          fi
+          az bicep build --file infra/web-demo/main.bicep --stdout > /dev/null
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Lint
+        run: npm run lint
+        working-directory: frontend
+      - name: Test with coverage (>= 60% per eps-demo-testing-solid)
+        run: npm run test:coverage
+        working-directory: frontend
+      - name: Build
+        run: npm run build
+        working-directory: frontend
+
+  # .NET API backend with the required 70% line coverage gate.
+  backend-dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Format check
+        run: dotnet format AgentCertBoss.sln --verify-no-changes
+        working-directory: backend
+      - name: Build
+        run: dotnet build AgentCertBoss.sln --configuration Release
+        working-directory: backend
+      - name: Test with coverage (>= 70% per eps-demo-testing-solid)
+        run: dotnet test AgentCertBoss.sln --configuration Release /p:CollectCoverage=true /p:Threshold=70 /p:ThresholdType=line
+        working-directory: backend

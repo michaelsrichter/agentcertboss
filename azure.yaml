@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+#
+# Retained template infrastructure, NOT the application deployment entry point.
+# Use tools/deploy-web.ps1 for the authenticated App Service web demo.
+# Do not run azd up expecting it to deploy the application.
+name: agentcertboss-certificate-demo
+metadata:
+  template: eps-demos-template@0.1.0
+infra:
+  path: infra
+  module: main
+hooks:
+  preprovision:
+    posix:
+      shell: sh
+      run: infra/hooks/preprovision.sh
+      interactive: false
+      continueOnError: false
+    windows:
+      shell: pwsh
+      run: infra/hooks/preprovision.ps1
+      interactive: false
+      continueOnError: false
+
+# Add one entry per deployable service once the stack is chosen and the
+# matching compute is added to infra/resources.bicep (eps-demo-architecture
+# recommends Static Web Apps + Azure Functions Flex Consumption, or Container
+# Apps — neither is mandated). Example for the SWA + Functions shape:
+#
+# services:
+#   frontend:
+#     project: ./frontend
+#     dist: dist
+#     language: js
+#     host: staticwebapp
+#   backend:
+#     project: ./backend
+#     language: dotnet   # or js / python — whatever backend/ ends up being
+#     host: function
