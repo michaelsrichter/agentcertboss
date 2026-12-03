@@ -43,6 +43,7 @@ small,.muted{color:var(--muted)}
 .card+.card{margin-top:20px}
 .grid>.card+.card{margin:0}
 .table-wrap{overflow-x:auto}
+#monitor-rows table{min-width:60rem}
 table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
 th{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:16px 12px;border-bottom:1px solid var(--border)}
 td{padding:18px 12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}

@@ -16,7 +16,7 @@ Flow A gets an Entra token. Flow B uses the certificate over mutual TLS.
 
 | Field | Meaning |
 |---|---|
-| Time | When the step finished |
+| Time | When the cloud trace says the step started; local prepared events use the finish time |
 | Trace ID | Random code linking the run and its access checks |
 | Step | Fixed name: agent request or access check |
 | Flow | Both flows, Entra token, or direct mutual TLS |

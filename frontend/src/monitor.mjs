@@ -17,7 +17,8 @@ export async function showMonitor(doc, { api, escapeHtml: esc, formatDate }) {
     <p>HTTP 200 means the API allowed the call. HTTP 401 or 403 means access was blocked.
     No HTTP response means there was no reply to judge, such as when a certificate check stops the connection.</p>
     <button id="monitor-refresh" ${status.enabled ? '' : 'disabled'}>Read cloud logs</button>
-    <div id="monitor-rows" class="table-wrap"></div></section>
+    <p id="monitor-scroll-help" class="muted">On small screens, swipe or scroll across the table to see every field.</p>
+    <div id="monitor-rows" class="table-wrap" role="region" aria-label="Stored request logs" aria-describedby="monitor-scroll-help" tabindex="0"></div></section>
     <details class="card"><summary>Local records are not proof of cloud delivery</summary>
     <p>These are the last steps this worker prepared. A record here does not prove Azure Monitor has stored it.</p>
     <pre id="monitor-local"></pre></details>
