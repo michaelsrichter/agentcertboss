@@ -8,6 +8,7 @@
 | Review evidence and lifecycle permission gaps | [Known issues](known-issues.md) |
 | Revert application code safely | [Rollback](rollback.md) |
 | Diagnose common failures | [Troubleshooting](troubleshooting.md) |
+| Check stored request logs without exposing credentials | [Safe request logs](../telemetry/events.md) and [cloud proof view](/monitor) |
 
 Use the subscription/tenant-guarded PowerShell deployment script and Bicep, not the
 inherited template's `azd up`. Shared-password visitor access must remain
@@ -47,3 +48,32 @@ explicit `AgentIdentityBlueprint.AddRemoveCreds.All` permission, which is
 tenant-wide, not blueprint-scoped; the child has no credential-management grant.
 Overlap, removal and fresh-token/mTLS denial were verified. Do not make concurrent
 portal/operator credential edits. FDPO policy is unchanged.
+
+## Request-log setup and checks
+
+The app sends small, approved request records to the existing personal
+Application Insights resource and Log Analytics workspace. These are separate
+from the local certificate event list. The [logging guide](../telemetry/events.md)
+shows every field and the fixed cloud query.
+
+`infra/web-demo/monitor-access.bicep` can add only the two scoped monitoring
+roles without redeploying the app or vault. The main template uses the same
+module. The hosting identity gets Monitoring Metrics Publisher on this
+Application Insights resource and Log Analytics Reader on this workspace.
+The read role covers the whole dedicated workspace; the safe output is
+enforced by application code.
+
+Set `CERT_MONITOR_ENABLED=1`, `CERT_MONITOR_WORKSPACE_ID` and the existing
+`APPLICATIONINSIGHTS_CONNECTION_STRING`. The app uses managed identity in
+Azure. Turn off local-key ingestion on Application Insights. Remove the App
+Service auto-instrumentation extension and disable broad HTTP, console and
+authentication diagnostic exports, as the main template does. Keep resource
+audit logs and platform metrics. Model-content capture flags stay false.
+CI's `FAKE_AI=1` disables environment-based cloud export.
+
+For each release, run both flows, then find the returned trace ID in actual
+cloud rows. Send a made-up credential marker in a header and check that it
+does not appear in the stored trace. A local queue entry, setup flag or
+successful request alone is not proof of cloud delivery. Keep 30-day retention
+and the 0.05 GB daily target cap. There is still no scheduled certificate
+renewal; check expiry and freshly verify before presenting.

@@ -1,5 +1,17 @@
 # Deployment
 
+Deployment means publishing the app and setting up the Azure resources it uses.
+These steps are for an authorized operator, not a website visitor.
+
+**Terms used below:** A command-line interface (CLI) runs commands. Microsoft
+Entra manages identities in a tenant, or organization directory. Microsoft
+Graph manages its records. An application programming interface (API) handles
+software requests. A certificate authority (CA) signs certificates. A Personal
+Information Exchange (PFX) file bundles a certificate and private key.
+Transport Layer Security (TLS) protects a connection; mutual TLS (mTLS) checks
+certificates on both sides. A managed identity is an Azure-managed identity
+used by the server.
+
 The current authorized target is **Richter Cloud 150Credit** in the separate
 personal Entra tenant. The website is
 [AgentCertBoss](https://app-certboss-personal-xdpj7n.azurewebsites.net).
@@ -40,7 +52,7 @@ az deployment group create --subscription fd38bfe4-1b60-405d-bff9-020f3ff54d88 `
 
 The account is `certboss-personal-foundry`, East US 2; its project is `certboss`.
 The model is GPT-4.1 mini, version `2025-04-14`, Global Standard capacity 5.
-This is usage-based inference, not a paid provisioned-throughput reservation.
+Inference means running the model. This is pay-per-use, not reserved model capacity.
 GPT-4o mini rejected fresh deployment as deprecating during migration.
 
 The helper creates or reads the saved real prompt-agent version and specialized
@@ -49,8 +61,9 @@ role to the child. The App Service managed identity gets project-scoped Foundry
 invocation access and authorized vault access. Graph credential management is
 a separate explicit permission setup, not an automatic side effect of deployment.
 
-Do not rerun project ARM updates on a healthy project unnecessarily. Data-plane
-visibility can lag ARM success by several minutes; bounded retries handle this.
+Do not repeat Azure Resource Manager (ARM) project updates on a healthy project.
+ARM manages Azure resources. The service that handles agent requests can take
+several minutes to reflect a successful ARM update. Retries have a fixed limit.
 Never delete a shared corporate Foundry account to repair this isolated demo.
 
 ## Password handoff
@@ -59,16 +72,20 @@ Never delete a shared corporate Foundry account to repair this isolated demo.
 .\tools\copy-demo-password.ps1
 ```
 
-On the deploying Windows account this copies the DPAPI-protected password to
+On the deploying Windows account this copies the Windows Data Protection API
+(DPAPI)-protected password to
 the clipboard without printing it. Paste, then clear the clipboard. Do not
 commit or share ignored `.state\*.password.xml`. Another authorized operator
 must retrieve `shared-demo-password` through an approved private vault connection.
 
 ## Infrastructure and startup
 
-One Linux B1 worker hosts the UI, API and loopback TLS listener. Public website
-access uses the app's shared-password session, not EasyAuth. Key Vault remains
-private-only with VNet integration, Private Link and private DNS. Both password
+One Linux B1 worker hosts the user interface (UI), API and loopback TLS listener.
+Loopback means the connection stays inside the server. Public website
+access uses the app's shared-password session, not EasyAuth, App Service's built-in
+sign-in feature. Key Vault remains private-only with virtual network (VNet)
+integration and Private Link, a private Azure service connection. Private Domain
+Name System (DNS) resolves its address. Both password
 references must report `Resolved` before publication.
 
 Secret initialization uses authorized ARM operations only after an exact
@@ -176,14 +193,15 @@ active signer and an active pending credential. Retirement requires another
 verified active credential **before** local revocation and obtains a fresh
 certificate-backed child token with that replacement, not the retiring key.
 
-The PATCH path reads all public keys, refuses incomplete or ambiguous collections,
-preserves unrelated certificates, applies `If-Match` when Graph supplies an
-ETag, then confirms key IDs and public bytes. Up to eight read-only attempts,
-three seconds apart, allow directory read-back to converge; writes are not
-blindly retried. When no ETag is supplied this is not a distributed transaction:
-run one controller and no concurrent owner mutations. There is no unattended
-expiry scheduler; "automatic" means the requested lifecycle operation completes
-without a separate operator Graph write.
+The PATCH update reads all public keys and refuses an incomplete or unclear
+list. It preserves other certificates. If Graph supplies an ETag, a value that
+marks the record version, the client uses `If-Match` to check that version.
+It then confirms key IDs and public bytes. It can read back up to eight times,
+three seconds apart, while identity servers catch up. It never blindly repeats
+a write. Without an ETag, another controller could change the list during an
+update. Run one controller and do not edit keys in the portal at the same time.
+There is no background job for expiring certificates. "Automatic" means the
+requested change completes without a separate operator Graph write.
 
 ## Scope and cleanup
 

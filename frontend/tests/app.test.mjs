@@ -47,6 +47,16 @@ test('escapes untrusted fields and counts certificate states', () => {
   assert.deepEqual(summarize([{ ...record(), notAfter: '2020-01-01' }, { ...record(), notAfter: 'invalid' }]), { total: 2, active: 0, inactive: 2 });
   assert.equal(formatDate('invalid'), 'Unavailable');
 });
+test('request logs route opens the monitor view without calling the agent', async () => {
+  const { doc, requests } = setup('/monitor', {
+    '/v1/monitor/status': { enabled: false, savedFields: ['traceId'], excluded: ['private keys'], recentLocalEvents: [] }
+  });
+  await start(doc);
+  assert.equal(doc.querySelector('a[data-route="/monitor"]').getAttribute('aria-current'), 'page');
+  assert.match(doc.querySelector('h1').textContent, /See the request. Not the key/);
+  assert.match(doc.querySelector('#monitor-state').textContent, /No cloud delivery is claimed/);
+  assert.deepEqual(requests.map(request => request.url), ['/v1/monitor/status', '/build.json']);
+});
 test('API exposes failure messages and never hides rate limits', async () => {
   globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ message: 'Invalid asset' }) });
   await assert.rejects(() => api('/test', {}), /Invalid asset/);
@@ -94,7 +104,7 @@ test('empty inventory and inactive certificate have honest states', async () => 
 test('agent calls real transport, shows allow and denial, rotates, retires and resets', async () => {
   const { doc, replies, requests } = setup('/agent');
   await start(doc);
-  assert.match(doc.querySelector('#content').textContent, /not an AI model/);
+  assert.match(doc.querySelector('#content').textContent, /not an artificial intelligence \(AI\) model/);
   await click(doc, '#call');
   assert.match(doc.querySelector('#result').textContent, /Access allowed/);
   assert.equal(doc.querySelector('#result secret'), null);
@@ -149,7 +159,7 @@ test('PKI console labels the mock, preserves real inventory and links the separa
   assert.equal(doc.documentElement.dataset.workspace, 'pki');
   assert.equal(doc.querySelector('h1').textContent, 'Agent Cert Boss');
   assert.match(doc.querySelector('.boundary-notice').textContent, /No live EJBCA deployment/);
-  assert.match(doc.querySelector('#content').textContent, /scripted runtime credential, not a real child Entra Agent ID/);
+  assert.match(doc.querySelector('#content').textContent, /credential for the scripted lab, not a real child Entra Agent ID/);
   assert.equal(doc.querySelector('.workspace-hero a').getAttribute('href'), '/foundry');
   assert.equal(doc.querySelectorAll('.pki-journey li').length, 5);
   assert.ok(doc.querySelector('[data-download]'));

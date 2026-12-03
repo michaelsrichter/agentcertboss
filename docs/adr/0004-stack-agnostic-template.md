@@ -1,5 +1,12 @@
 # ADR 0004: Template stays stack-agnostic — no prebuilt app or compute
 
+This architecture decision record (ADR) describes the starting template,
+before this app was built. A stack is the set of languages and services used
+to build an app. Stack-agnostic means the template did not choose those tools
+in advance. Compute means the servers that run code. Static Web Apps (SWA)
+hosts website files. Application Insights and Log Analytics collect diagnostic
+data. Artificial intelligence (AI) services were also left for each demo to choose.
+
 - Status: accepted
 - Date: 2026-08-05
 - Context: `eps-demo-architecture` recommends but does not mandate a

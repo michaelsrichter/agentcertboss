@@ -1,9 +1,21 @@
 # What this demo does
 
-AgentCertBoss shows how a certificate can control an AI agent's access to a
-synthetic maintenance API. It issues short-lived client certificates, records
-their public data and lifecycle events, rotates keys with overlap, and denies
-inactive certificates. It is a demonstration authority, not a production CA.
+AgentCertBoss shows how a certificate can control an artificial intelligence
+(AI) agent's access to a maintenance application programming interface (API).
+An API is software that handles requests from other software. All maintenance
+data in this demo is made up.
+
+The demo issues short-lived certificates and records their public data and
+changes. Rotation creates a replacement key. Overlap lets both keys work while
+the agent switches. Inactive certificates are denied. The demo certificate
+authority (CA), the service that signs certificates, is not for production use.
+
+**Terms used below:** A runtime is the server code that runs the tool.
+Microsoft Foundry hosts the model and agent instructions. Microsoft Entra
+manages identities in a tenant, or organization directory. A parent blueprint
+holds the public certificate; the child Agent ID names the agent asking for
+access. Transport Layer Security (TLS) protects a connection. Mutual TLS
+(mTLS) checks certificates on both sides.
 
 ## Three different views
 
@@ -19,14 +31,16 @@ the private key.
 
 ## Two workload authentication patterns
 
-**Pattern A: certificate to token.** The server signs a blueprint client
-assertion, requests a token with the child's `fmi_path`, and exchanges it for
-a child Agent ID token for the maintenance API. The API validates its issuer,
-audience, signature, expiry, role and allowed identity.
+**Pattern A: certificate to token.** The server signs an assertion, a short-lived
+proof that it holds the blueprint's private key. It requests a token using the
+child's `fmi_path`, the field that selects the child. It exchanges that token
+for the child's maintenance API token. The API checks who issued the token,
+which API it is for, its signature, its expiry, and the caller's role and identity.
 
 **Pattern B: direct mutual TLS.** The same certificate is presented on a real
-loopback TLS connection. The API checks its chain, validity, active inventory
-and verified runtime ownership. No token replaces that TLS handshake.
+loopback connection, which stays inside the server. The API checks the chain
+of trusted issuers, valid dates, active records and verified runtime ownership.
+No token replaces the TLS handshake, the setup step that checks the certificates.
 
 Both paths succeeded in the fresh personal tenant. The former FDPO issuer
 rejection remains historical evidence, not the current status. Failed checks
@@ -36,7 +50,8 @@ remain visibly denied; model invocation alone is not identity proof.
 
 The site runs on one Linux B1 App Service in personal Richter Cloud 150Credit,
 Central US. Visitors enter a shared password rather than an Entra account.
-Key Vault is private-only, reached through VNet integration and Private Link.
+Key Vault stores passwords. It is private-only, reached through a virtual
+network (VNet) and Private Link, Azure's private service connection.
 This is a fresh, separately authorized deployment with no copied corporate keys.
 
 Foundry uses project `certboss` inside dedicated account

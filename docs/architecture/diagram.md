@@ -1,5 +1,28 @@
 # Architecture and trust maps
 
+These maps show where the demo runs, where its keys stay, and how each
+request is checked. A successful model answer is not proof of access.
+
+**Terms used in the maps:**
+
+- An **application programming interface (API)** handles software requests.
+  The **user interface (UI)** is the website visitors use.
+- **Microsoft Foundry** hosts the agent's model and instructions.
+  **Microsoft Graph** manages directory records. A **tenant** is an
+  organization directory. A **managed identity** is an Azure-managed identity
+  used by the server, not the child agent.
+- A **certificate authority (CA)** signs certificates. A **Personal Information
+  Exchange (PFX)** file bundles a certificate with its private key.
+  A **hardware security module (HSM)** protects keys in dedicated hardware.
+- **Transport Layer Security (TLS)** protects a connection. **Mutual TLS
+  (mTLS)** checks certificates on both sides. **HTTPS** is web traffic protected
+  by TLS. **Loopback** means the connection stays inside the server.
+- **Domain Name System (DNS)** finds a service's network address. **UTC** is
+  Coordinated Universal Time, used for the monthly usage count.
+- A **bearer token** is a signed proof presented by a caller.
+  **PATCH** updates a service record. An **ETag** marks a record version so
+  an update can check whether someone else changed it.
+
 **Personal deployment, 29 October 2026:** a real Foundry prompt agent uses
 a certificate registered on its real Entra Agent ID blueprint. Its bounded
 tool reached both the token-protected API and the real loopback mTLS API
@@ -21,7 +44,8 @@ phone, scroll inside the diagram. All diagrams are generated locally.
 The website is publicly reachable behind one shared password. Its private
 vault is reached over a virtual network (VNet), Private Link and private DNS.
 The website visitor, App Service managed identity and child Agent ID have
-different jobs and must not be confused.
+different jobs. The visitor uses the page. The hosting identity calls Foundry
+and manages credentials. The child identity asks to use the maintenance API.
 
 ```certboss-diagram
 {
@@ -50,8 +74,8 @@ not an external-agent mTLS gateway; the demonstrated mTLS happens on loopback.
 
 A certificate signing request (CSR) carries a public key and requested names,
 not the private key. The public certificate belongs on the **parent blueprint**,
-not the child service principal. Local metadata alone proves neither association
-nor authority to call the API.
+not the child service principal, the directory record for the agent.
+Writing an agent name in local data does not prove ownership or grant API access.
 
 ```certboss-diagram
 {
@@ -198,11 +222,12 @@ and directory key removal are separate operations.
 }
 ```
 
-Runtime Graph read-back proves the automatic public-key change. Reads may be
-retried briefly for directory convergence, but writes are never blindly repeated.
-Without an ETag the collection update is not a distributed transaction: do not
-make concurrent owner/controller writes. A production system also needs explicit
-containment if already-issued bearer tokens must be stopped immediately.
+After each update, the runtime reads Graph again to check the public keys.
+It may repeat reads briefly while the identity servers catch up. It never
+repeats an uncertain write blindly. Without an ETag, it cannot protect an update
+against edits from another controller. Run only one controller and do not edit
+keys in the portal during an update. A production system needs a separate way
+to stop already-issued bearer tokens at once.
 
 ## More detail
 

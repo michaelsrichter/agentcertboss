@@ -1,5 +1,14 @@
 # ADR 0009: Managed Foundry prompt agent with bounded certificate tool
 
+This architecture decision record (ADR) explains why Foundry runs the model
+while the app controls the tool. A prompt agent combines a model, instructions
+and tools. An application programming interface (API) handles software requests.
+A software development kit (SDK) is a library for calling a service.
+Representational State Transfer (REST) is a common API design style.
+A managed identity is an Azure-managed identity used by the server.
+A tenant is an organization directory. Mutual Transport Layer Security (mTLS)
+checks certificates on both sides of a secure connection.
+
 - Status: Accepted; personal certificate flow and automatic Graph credential lifecycle verified.
 - Date: 2026-10-22.
 
@@ -19,10 +28,11 @@ server implements the documented Responses protocol and validates the tool
 name, count and requested asset before executing it.
 
 The template ordinarily prefers Microsoft Agent Framework for **custom
-orchestration**. Here, Foundry is the orchestrator. A small .NET REST adapter
-handles one approved tool request and one tool result without adding a second
-planner, hosted container or SDK preview dependency. This is a deliberate
-bounded exception, not a general recommendation to write custom planners.
+orchestration**, the code that plans and coordinates agent steps. Here,
+Foundry does that job. A small .NET REST adapter passes one approved tool
+request and its result. It needs no second planner, hosted container or
+preview SDK. This narrow exception is not a general recommendation to write
+custom planners.
 
 Use the web app's managed identity for Foundry invocation and, only with an
 explicit administrator grant, the Graph management bearer. Use the

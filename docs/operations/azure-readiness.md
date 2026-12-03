@@ -1,5 +1,18 @@
 # Azure deployment and migration evidence
 
+This page records past deployment checks. It is not a live health report.
+Use the website's agent workspace to test current access.
+
+**Terms:** A tenant is an organization directory. An application programming
+interface (API) handles software requests. Microsoft Graph manages directory
+records. A certificate authority (CA) signs certificates. A Personal Information
+Exchange (PFX) file bundles a certificate and private key. Mutual Transport
+Layer Security (mTLS) checks certificates on both sides of a secure connection.
+Loopback keeps that connection inside the server. A managed identity is an
+Azure-managed identity used by the hosting server. UTC means Coordinated
+Universal Time, used for monthly usage counts. A JSON Web Token (JWT) is a
+signed message used here as proof of access.
+
 Updated 29 October 2026. The latest user decision authorizes moving to the
 personal USD 150-credit subscription if the demo is below USD 50/month.
 The current planning estimate is USD 25-35/month before tax at light usage.

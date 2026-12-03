@@ -73,6 +73,7 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   properties: {
     Application_Type: 'web'
     WorkspaceResourceId: logAnalytics.id
+    DisableLocalAuth: true
   }
 }
 
@@ -81,6 +82,16 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   name: 'id-${environmentName}-${take(token, 6)}'
   location: location
   tags: tags
+}
+
+module telemetryAccess 'monitor-access.bicep' = {
+  name: 'request-monitor-access'
+  params: {
+    componentName: appInsights.name
+    workspaceName: logAnalytics.name
+    identityName: identity.name
+  }
+  dependsOn: [appInsights, logAnalytics, identity]
 }
 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
@@ -249,7 +260,10 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'CERT_CA_PASSWORD', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${caSecretName})' }
         { name: 'CERT_SHARED_PASSWORD', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${sharedPasswordSecretName})' }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
-        { name: 'ApplicationInsightsAgent_EXTENSION_VERSION', value: '~3' }
+        { name: 'CERT_MONITOR_ENABLED', value: empty(foundry) ? '0' : '1' }
+        { name: 'CERT_MONITOR_WORKSPACE_ID', value: logAnalytics.properties.customerId }
+        { name: 'OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT', value: 'false' }
+        { name: 'AZURE_TRACING_GEN_AI_CONTENT_RECORDING_ENABLED', value: 'false' }
       ], empty(foundry) ? [] : [
         { name: 'FOUNDRY_ENABLED', value: '1' }
         { name: 'FOUNDRY_PROJECT_ENDPOINT', value: foundry.projectEndpoint }
@@ -296,9 +310,9 @@ resource siteDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-previ
   properties: {
     workspaceId: logAnalytics.id
     logs: [
-      { category: 'AppServiceHTTPLogs', enabled: true }
-      { category: 'AppServiceConsoleLogs', enabled: true }
-      { category: 'AppServiceAuthenticationLogs', enabled: true }
+      { category: 'AppServiceHTTPLogs', enabled: false }
+      { category: 'AppServiceConsoleLogs', enabled: false }
+      { category: 'AppServiceAuthenticationLogs', enabled: false }
       { category: 'AppServiceAuditLogs', enabled: true }
     ]
     metrics: [{ category: 'AllMetrics', enabled: true }]

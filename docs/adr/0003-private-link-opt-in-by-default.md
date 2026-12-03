@@ -1,5 +1,15 @@
 # ADR 0003: Private Link opt-in by default, documented gap otherwise
 
+This architecture decision record (ADR) records the historical template
+choice, not the current app's private-vault status. Private Link gives an app
+a private connection to an Azure service. A virtual network (VNet) connects
+Azure resources. Domain Name System (DNS) resolves service names to addresses.
+Managed Identity gives an app an Azure-managed identity. Role-based access
+control (RBAC) grants permissions through roles. A shared access signature
+(SAS) is a signed access credential. The Well-Architected Framework (WAF)
+guides design trade-offs. The current [Azure services page](../architecture/azure-services.md)
+shows which connections are private.
+
 - Status: accepted
 - Date: 2026-08-05
 - Context: `eps-demo-architecture` lists Private Link to every Azure

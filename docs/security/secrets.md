@@ -40,13 +40,26 @@ encrypted PFX files under `/home/data/certboss/foundry`. They use the
 Key Vault-resolved CA password and survive restarts. The browser, model,
 Graph registration payload and documentation receive no private key.
 
-Only public certificate bytes are proposed for blueprint `keyCredentials`.
-Corporate policy currently rejects the demo issuer; the corresponding
-private key is retained encrypted for explicit retry/reconciliation, not
-represented as a working registered identity credential.
+Only public certificate bytes are sent to blueprint `keyCredentials`.
+The personal tenant accepted this demo issuer, and both access flows passed
+with the recovered certificate. The older corporate issuer rejection remains
+historical; no corporate policy was changed.
 
 The same password protects the CA and Foundry PFX files in this demo.
 Compromise of host storage plus that password affects both. Production needs
 separate protected key custody, an approved issuer, controlled issuance and a
 coordinated rotation process. Session keys rely on filesystem permissions;
 they are not additionally encrypted by a distinct Key Vault wrapping key.
+
+## Request logs do not take credentials as input
+
+The Azure Monitor exporter sends only fixed names, numeric outcomes and
+random trace IDs. It does not collect HTTP headers or bodies, certificate
+bytes, assertions, access tokens, passwords, prompts or answers.
+Its offline disk buffer is off. The hosting managed identity sends logs;
+no separate ingestion password is stored. Local-key ingestion is disabled.
+
+The request-log reader uses that managed identity, too. It returns a fixed
+safe view, never an Azure token, raw cloud response or caller-supplied query.
+See [request logging](../telemetry/events.md) for what the tests prove and
+what they cannot prove about historical or future logs.

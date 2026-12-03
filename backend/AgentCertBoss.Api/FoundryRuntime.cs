@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Security;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -19,7 +20,8 @@ public sealed class FoundryRuntime(
     AgentCertificateClient entra,
     FoundryAgentClient agent,
     FoundryOptions options,
-    ILogger<FoundryRuntime> logger)
+    ILogger<FoundryRuntime> logger,
+    RequestTelemetry? telemetry = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string DirectoryPath => Path.Combine(options.DataDirectory, "foundry");
@@ -292,6 +294,7 @@ public sealed class FoundryRuntime(
         {
             throw new ApiException(400, "invalid_asset_id", "Use an asset ID such as P-103.");
         }
+        using var requestLog = telemetry?.Start();
         // Do not hold this gate during the TLS request: its authorization also reads the manifest.
         FoundryCredential credential;
         X509Certificate2 certificate;
@@ -306,9 +309,10 @@ public sealed class FoundryRuntime(
         finally { _gate.Release(); }
         using (certificate)
         {
-            return await agent.RunAsync(request.AssetId, async () =>
+            var result = await agent.RunAsync(request.AssetId, async () =>
             {
                 FoundryTransportResult tokenResult;
+                var tokenStarted = Stopwatch.GetTimestamp();
                 try
                 {
                     // Intentionally fresh tokens, including for the retired-key denial demonstration.
@@ -320,7 +324,9 @@ public sealed class FoundryRuntime(
                     logger.LogWarning("Entra denied certificate {CertificateId} for agent {AgentId}.", credential.CertificateId, options.AgentIdentityId);
                     tokenResult = new FoundryTransportResult(error.UpstreamStatusCode ?? 502, error.Message, "entra-token-endpoint; maintenance API not called");
                 }
+                requestLog?.Flow(true, tokenResult.StatusCode, Stopwatch.GetElapsedTime(tokenStarted));
                 FoundryTransportResult mtls;
+                var mtlsStarted = Stopwatch.GetTimestamp();
                 try
                 {
                     mtls = await MtlsCallAsync(certificate, request.AssetId, cancellationToken);
@@ -333,6 +339,7 @@ public sealed class FoundryRuntime(
                         "The TLS connection or client-certificate handshake failed. No maintenance API response was received.",
                         "mtls-handshake-or-transport; no HTTP response");
                 }
+                requestLog?.Flow(false, mtls.StatusCode, Stopwatch.GetElapsedTime(mtlsStarted));
                 var record = await certificates.GetAsync(request.CertificateId, cancellationToken);
                 return new
                 {
@@ -344,9 +351,12 @@ public sealed class FoundryRuntime(
                     blueprintId = options.BlueprintId,
                     token = tokenResult,
                     mtls,
+                    monitoring = new { traceId = requestLog?.TraceId, destination = "Azure Monitor", loggingEnabled = telemetry?.Enabled == true },
                     simulatedMaintenanceData = true
                 };
             }, cancellationToken);
+            requestLog?.MarkCompleted();
+            return result;
         }
     }
 

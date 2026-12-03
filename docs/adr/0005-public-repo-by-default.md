@@ -1,5 +1,12 @@
 # ADR 0005: Demo repos are public by default
 
+This architecture decision record (ADR) explains the template's original
+source-sharing rule. A repository, or repo, stores source code and its change
+history. Personally identifiable information (PII) can identify a person.
+Intellectual property (IP) includes work or knowledge owned by an organization.
+Authentication, or sign-in, checks who may enter. The decision below is about
+sharing safe demo code, not publishing private records.
+
 - Status: accepted
 - Date: 2026-08-05
 - Context: `eps-demo-compliance` says to default to a private repo when

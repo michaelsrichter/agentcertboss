@@ -1,5 +1,19 @@
 # Build journal
 
+This is a historical record, not a live health report. Later entries may
+replace earlier conclusions. Keep the dates with the evidence when quoting it.
+
+**Reading the technical entries:** An application programming interface (API)
+handles software requests. Microsoft Graph manages directory records. GET
+reads a record; PATCH updates it. A bearer token is a signed proof presented
+for access. A managed identity is an Azure-managed identity used by the server.
+A tenant is an organization directory. Mutual Transport Layer Security (mTLS)
+checks certificates on both sides of a secure connection. A JSON Web Token
+(JWT) is a signed message. UTC means Coordinated Universal Time. A certificate
+authority (CA) signs certificates. A virtual network (VNet) and Private Link
+provide a private service connection. HTML and SVG are web page and diagram
+formats. A credential is a key or token used to prove identity.
+
 ## 2026-10-29 - automatic lifecycle completed with supported credential PATCH
 
 Read-only probes established that both managed-identity and blueprint bearers

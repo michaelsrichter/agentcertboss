@@ -5,6 +5,16 @@ That is below the requested USD 50 target. It is an estimate, not a measured
 invoice or a guaranteed spending cap. Other applications in the subscription
 are not included.
 
+**Terms in this estimate:** A tenant is an organization directory. Microsoft
+Foundry hosts the model and agent instructions. A managed identity is an
+Azure-managed identity used by the server. A Personal Information Exchange
+(PFX) file holds a certificate and private key. A virtual network (VNet) and
+private endpoint provide private service access. Domain Name System (DNS)
+resolves service names to network addresses. A virtual machine (VM) is a
+software-based computer. An application programming interface (API) handles
+software requests. Tokens per minute (TPM) limits how much model text can be
+processed each minute. UTC means Coordinated Universal Time.
+
 ## Current personal deployment
 
 The October 2026 migration uses **Richter Cloud 150Credit** in a separate
@@ -42,7 +52,7 @@ provisioned model-throughput reservation in this design. Managed identities
 and the VNet itself do not add a per-agent compute bill here.
 
 Private endpoint data processing, DNS queries, vault operations, logs, model
-tokens, egress and any future license charges still depend on usage and
+tokens, outgoing network traffic and any future license charges still depend on usage and
 applicable service terms. Tax, currency conversion, regional changes and your
 subscription offer may change the total.
 
@@ -81,6 +91,12 @@ resource or paid license in this deployment. The USD 25-35/month light-use
 estimate is unchanged; certificate-only lifecycle operations do not invoke the
 model, but the live Foundry checks used to demonstrate them do.
 
+The safe request logger reuses the existing Application Insights resource
+and workspace. It sends a few small records per agent check, not prompts,
+answers or credentials. Reading the fixed log view does not call the model.
+No new paid service or hosting worker was added. The existing USD 3-5
+monitoring allowance is still a planning estimate, not a measured log bill.
+
 | Control | What it does | What it does not do |
 |---|---|---|
 | One Linux B1 worker | Avoids autoscale and larger-host costs | Stopping the website alone does not stop App Service plan charges |
@@ -93,7 +109,8 @@ model, but the live Foundry checks used to demonstrate them do.
 
 Once the monthly model allowance is exhausted, the API returns HTTP 429 with
 `foundry_monthly_limit`. Documentation, certificate management and the
-independent scripted mTLS demo remain available. This is intentionally a
+independent scripted mutual Transport Layer Security (mTLS) demo remain
+available. mTLS checks certificates on both sides of a secure connection. This is intentionally a
 single-worker demonstration, not a distributed quota service.
 
 The monthly allowance is a cost control, not a promise that Azure can never

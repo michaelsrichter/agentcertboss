@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: AgentCertBoss Certificate and Foundry Demo API
-  version: 0.3.0
+  version: 0.4.0
   description: >
     Proof of concept for certificate lifecycle and protected maintenance paths.
     Local management is loopback-only. Azure hosting requires a separate
@@ -15,6 +15,28 @@ security:
 servers:
   - url: http://localhost:8088
 paths:
+  /v1/monitor/status:
+    get:
+      summary: Read the approved log fields and local prepared events
+      description: >
+        Local events are not proof that Azure stored them. No credentials,
+        prompts, answers, raw errors or request content are returned.
+      responses:
+        "200": { description: Logging switch, approved field list, release and recent local events }
+        "401": { description: Shared password session required on Azure }
+  /v1/monitor/logs:
+    get:
+      summary: Read safe request records stored in Azure Monitor
+      description: >
+        Server uses its managed identity and a fixed query for the latest 50
+        matching rows from the last 24 hours. Results are cached for 30 seconds.
+        No caller query is accepted. Standard trace IDs link the two access flows.
+      responses:
+        "200": { description: Cloud query time and approved request rows; an empty list is not proof of delivery }
+        "401": { description: Shared password session required on Azure }
+        "429": { description: API request limit reached }
+        "502": { description: Azure Monitor query failed or returned unapproved data }
+        "503": { description: Cloud logging or its workspace is not configured }
   /v1/foundry/status:
     get:
       summary: Read configured real identities, credential states and explicit blocker
@@ -51,7 +73,7 @@ paths:
         "502": { description: Entra rejected certificate authentication or API rejected authorization }
   /v1/foundry/{id}/renew:
     post:
-      summary: Rotate a verified credential and register replacement through Graph self-addKey
+      summary: Rotate a verified credential and register the replacement through Graph credential-only PATCH
       parameters:
         - $ref: "#/components/parameters/FoundryId"
       responses:

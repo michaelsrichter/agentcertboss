@@ -1,5 +1,18 @@
 # API reference and authentication
 
+An **application programming interface (API)** handles requests from software.
+A **software development kit (SDK)** is a library that helps call it.
+Microsoft Graph manages directory records; Entra issues access tokens;
+Foundry hosts the model and agent instructions.
+
+**Terms in the route tables:** A certificate authority (CA) signs certificates.
+A certificate signing request (CSR) carries the public key for signing.
+PEM and DER are public certificate file formats. A Personal Information
+Exchange (PFX) file can also contain a private key, so it is not downloadable
+here. Mutual Transport Layer Security (mTLS) checks certificates on both
+sides of a secure connection. A JSON Web Token (JWT) is a signed message used
+here as proof of access. HTTP is the protocol used for these API requests.
+
 For external Graph, Entra and Foundry calls, certificate libraries and the
 mock-vs-real boundary, see the [complete API and SDK inventory](authentication-stack.md).
 
@@ -36,8 +49,8 @@ visitor sign-in. All management changes must originate from this website.
 | `POST /v1/foundry/call` | Real model/function/result round trip with bounded tool execution and safe evidence |
 
 The call body is `{"certificateId":"cert_...","assetId":"P-103"}`.
-A successful wrapper response means the model/tool round trip completed.
-It does **not** mean authentication succeeded. Inspect `tool.token.statusCode`,
+A successful response from this route means the model and tool steps completed.
+It does **not** mean access was allowed. Inspect `tool.token.statusCode`,
 `tool.token.stage`, `tool.mtls.statusCode` and registration state.
 
 An Entra token failure reports the actual token-endpoint status and says the
@@ -50,8 +63,9 @@ token charges.
 Personal certificate registration, automatic rotation/removal and both actual
 API auth paths succeeded. Graph failures remain explicit; exact-key retries
 must preserve and read back public credentials. This collection PATCH is
-single-worker, not a distributed multi-writer transaction. The app allows 1,000 paid
-model attempts per UTC month, including failures, then returns HTTP 429
+single-worker: two controllers must not update the key list at once. The app allows 1,000 paid
+model attempts per UTC month, including failures. UTC means Coordinated Universal
+Time, the time standard for that count. It then returns HTTP 429
 `foundry_monthly_limit`. See [known issues](../operations/known-issues.md).
 
 ## Workload-authenticated maintenance routes

@@ -1,5 +1,14 @@
 # Web demo guide
 
+**Start with these terms:** Public key infrastructure (PKI) is the system used
+to issue and check certificates. A certificate authority (CA) signs them.
+Mutual Transport Layer Security (mTLS) checks certificates on both sides of a
+secure connection. A runtime is the server code that uses the certificate.
+A certificate signing request (CSR) carries the public key for signing.
+A Personal Information Exchange (PFX) file bundles a certificate and private key.
+An application programming interface (API) handles requests from software.
+Hypertext Markup Language (HTML) is the format used for the served web pages.
+
 The website has a mock **Agent Cert Boss PKI console**, an independent scripted
 mTLS lab, a separate real **Agent workspace**, health and formatted HTML documentation
 library. Open [AgentCertBoss](https://app-certboss-personal-xdpj7n.azurewebsites.net)
@@ -29,10 +38,12 @@ by the public EJBCA Enterprise capability list. No EJBCA product is connected.
 The demonstration CA signs real certificates. Inventory and lifecycle events
 are real; they do not prove Entra registration by themselves.
 
-Open **Agent workspace**. Follow the key/CSR, signed certificate, encrypted
-runtime PFX and public-key blueprint registration stages. The same fingerprint
-connects the stages and both flows. The child identity is separate from the
-parent blueprint; the private key stays in the server runtime.
+Open **Agent workspace**. Follow the steps from creating a key and CSR to
+storing the signed certificate in an encrypted PFX. Then see how Microsoft
+Graph, the directory management service, registers the public key on the parent
+blueprint. The fingerprint identifies the same certificate across these
+steps and both access flows. The child identity names the agent asking for
+access. It is not the parent blueprint. The private key stays on the server.
 
 ## Scene 2: optional scripted mTLS allow and denial
 
@@ -56,8 +67,9 @@ Open **Agent workspace**. The page shows the configured project endpoint,
 agent/version, real Entra Agent ID, parent blueprint, certificate fingerprint,
 expiry, proposed Graph credential ID and explicit registration state.
 
-Foundry runs the real prompt agent. The model requests `check_maintenance`;
-the server validates the tool request and attempts both auth paths. The
+Foundry runs the real prompt agent, a model with instructions and an approved
+tool. The model requests `check_maintenance`;
+the server checks the tool request and tries both access paths. The
 model receives safe tool output and explains the observed result. Technical
 details show actual response IDs, tool call IDs, per-stage status and measured
 model token usage. No hidden reasoning, access tokens or private keys are
@@ -102,9 +114,10 @@ Share the password separately from the URL. Sign out after use.
 The personal cloud journey includes real Foundry certificate authentication.
 The independent scripted lab remains a separate demonstration.
 
-Key Vault is private-only and reached by managed identity over VNet/Private
-Link. The public App Service TLS edge does not forward an external agent's
-client certificate. The demonstrated mTLS is inside the host.
+Key Vault stores passwords. The server reaches it using an Azure-managed
+identity over a virtual network (VNet) and Private Link, a private service
+connection. The public App Service entry point does not forward an external
+agent's client certificate. The demonstrated mTLS stays inside the server.
 
 One worker is required. Public inventory, encrypted CA and Foundry PFX files
 survive restarts; scripted keys do not. All password holders share demo state.

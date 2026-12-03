@@ -1,5 +1,13 @@
 # Known issues and access limits
 
+**Quick terms:** Foundry runs the AI model and its agent instructions. Entra
+keeps the agent's identity records. A blueprint is the parent identity record
+that holds the public certificate. Microsoft Graph is the API used to update
+that record. A managed identity is the Azure host's own identity.
+The private key stays on the server; it is not the public certificate.
+An HTTP 200 result means a request passed. An HTTP 401 or 403 means access
+was blocked. Mutual TLS checks certificates on both sides of a connection.
+
 ## Current personal deployment and verified evidence
 
 The user authorized the move to **Richter Cloud 150Credit** in a separate
@@ -267,6 +275,12 @@ shared-password visitor boundary.
 
 ## 3 December 2026: expired-credential recovery
 
+**Why the old demo stopped working:** the certificates had expired.
+The app still showed an old `verified` flag. That flag meant a check had
+passed in the past, not that the certificate could still work today.
+The app also had no scheduled renewal and no way to recover when every
+previous certificate was inactive.
+
 Read-only inspection found every previously verified Foundry client certificate
 had expired on 28-29 November UTC. The persisted `verified` registration flag
 was historical evidence, not proof of present certificate validity. The
@@ -297,3 +311,22 @@ mTLS handshake, correctly labeled **no HTTP response**. An independent scripted
 hosted lifecycle check also proved mTLS 200 during rotation overlap and 403
 after retirement. The remaining eighth Foundry manifest slot is reserved for
 a presenter-initiated rotation; these checks did not consume it.
+
+The expired-certificate test reproduces a real failure with the old material,
+and the replacement passes both flows. This strongly explains a failed demo
+after the expiry dates. There are no historical request traces proving the
+cause of every earlier button click, so this is not a claim of exact
+request-by-request certainty. It is not the old corporate CA-policy blocker.
+
+### Before a live demo
+
+Check the expiry dates, run **Verify** on the intended credential, then run
+both flows in the agent workspace. Both results must show HTTP 200.
+An old `verified` label or a healthy login page is not enough.
+If there is no active certificate, use the guarded recovery helper, register
+the exact new public key, and verify again. Do not weaken the expiry check.
+
+There is still **no scheduled pre-expiry renewal**. The UI now avoids expired
+defaults and signers, and the recovery path is available if every old record
+is inactive. An operator must still renew before expiry. The new
+[request logs](/monitor) show current run evidence, not reconstructed past logs.

@@ -152,6 +152,8 @@ export async function generateDocs({ docsRoot, target, shell, build }) {
         'backend/AgentCertBoss.Api/CertificateAuthority.cs',
         'backend/AgentCertBoss.Api/Program.cs',
         'backend/AgentCertBoss.Api/SharedPasswordAccess.cs',
+        'backend/AgentCertBoss.Api/RequestTelemetry.cs',
+        'backend/AgentCertBoss.Api/MonitorReader.cs',
         'tools/foundry-operator.ps1'
       ]);
       if (!allowed.has(spec.file) || !Number.isInteger(spec.lines) || spec.lines < 1 || spec.lines > 24 ||
@@ -197,6 +199,7 @@ export async function generateDocs({ docsRoot, target, shell, build }) {
     ['architecture/foundry-benefits.md', 'Why Foundry and Agent ID?', 'Understand the benefits, separate responsibilities, and current limits.'],
     ['code-tour.md', 'Code tour', 'Follow the implementation and see what each certificate check proves.'],
     ['api/authentication-stack.md', 'APIs and SDKs', 'See each certificate, identity and authentication interface used by this demo.'],
+    ['telemetry/events.md', 'Safe request logs', 'See what Azure Monitor stores, what stays out, and how to check delivery.'],
     ['cost/README.md', 'Costs and scale', 'Plan fixed hosting costs and usage-based charges without confusing estimates with bills.'],
     ['operations/known-issues.md', 'Status and gaps', 'See deployment limits and work that is not verified yet.'],
     ['README.md', 'Documentation home', 'Read the standards status and topic map.']

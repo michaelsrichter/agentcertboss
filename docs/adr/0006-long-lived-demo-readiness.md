@@ -1,5 +1,12 @@
 # ADR 0006: Long-lived demos require an operational readiness baseline
 
+This architecture decision record (ADR) explains why a shared demo needs
+more than a working screen. Telemetry means records about how the app runs.
+Bounded state means limiting how much data the app keeps. Release evidence
+means recorded checks of the published version. Synthetic data is made-up
+data. These controls help operators spot failures and keep the demo safe
+without calling it a production service.
+
 - Status: accepted
 - Date: 2026-08-28
 - Context: Some EPS demos are used once under direct supervision; others are

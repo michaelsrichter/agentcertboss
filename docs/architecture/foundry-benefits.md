@@ -4,6 +4,12 @@ An assistant can choose which tool to request. It should not choose its own
 permissions. This design keeps the model's behavior separate from the
 identity checks protecting the tool.
 
+**Terms used on this page:** An application programming interface (API)
+handles requests from software. Mutual Transport Layer Security (mTLS)
+checks certificates on both sides of a secure connection. Loopback means the
+connection stays inside the server. A tenant is an organization directory.
+An access token is a signed proof used to ask for access, not a private key.
+
 **Verified in the personal deployment:** Foundry agent version 1 requested the
 approved function; its tool used a blueprint-registered certificate to obtain
 the child Agent ID token and call the maintenance API with HTTP 200. The same
@@ -46,10 +52,11 @@ identity with the agent. This implementation uses agent API version
 `2025-11-15-preview` and `AgentEndpoints=V1Preview`; no legacy agent publishing
 resource is required.
 
-The runtime signs an assertion with the registered certificate. Entra returns
-T1 for the blueprint with `fmi_path` naming its child; T1 then authenticates
-the child's request for T2, scoped to the maintenance API. The API validates
-T2 independently. [Follow the exact code](../code-tour.md).
+The runtime, the server code that runs the tool, signs an assertion: a
+short-lived proof made with the certificate's private key. Entra returns
+a first token, T1, for the blueprint. The `fmi_path` field names its child.
+T1 proves identity when the child requests a second token, T2, for the
+maintenance API. That API checks T2 itself. [Follow the exact code](../code-tour.md).
 
 The earlier FDPO tenant rejected the demo issuer. Moving to a separately
 authorized personal tenant resolved that restriction without changing corporate
@@ -91,10 +98,12 @@ shows transport evidence separately from the model's final answer.
 
 ## Deliberate limits
 
-This is not a production CA, HSM key store, distributed inventory or unattended
-renewal service. One worker owns file-based state. All password holders share
-demo permissions. Corporate-approved issuance and external-agent mTLS ingress
-are future work. Costs are estimated, not capped by an Azure budget.
+This is not a production certificate authority (CA), hardware security module
+(HSM) key store, or unattended renewal service. An HSM protects keys in dedicated
+hardware. One worker stores the files; multiple servers do not share a database.
+All password holders share demo permissions. Corporate-approved certificate
+issuance and a public entry point for external-agent mTLS are future work.
+Costs are estimated, not capped by an Azure budget.
 
 ## Official reading
 

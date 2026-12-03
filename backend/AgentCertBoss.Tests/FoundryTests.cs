@@ -147,6 +147,7 @@ public sealed class FoundryTests
         var service = new CertificateService(new JsonCertificateStore(Path.Combine(directory, "inventory.json")),
             authority, TimeProvider.System);
         FoundryRuntime? runtime = null;
+        using var telemetry = new RequestTelemetry(false, "abc1234");
         using var serverCert = authority.GetServerCertificate();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.ConfigureKestrel(k =>
@@ -182,7 +183,7 @@ public sealed class FoundryTests
             using var http = new HttpClient(handler);
             var entra = new AgentCertificateClient(http, options, new FixedCredential());
             var agent = new FoundryAgentClient(http, options, new FixedCredential());
-            runtime = new FoundryRuntime(service, authority, entra, agent, options, NullLogger<FoundryRuntime>.Instance);
+            runtime = new FoundryRuntime(service, authority, entra, agent, options, NullLogger<FoundryRuntime>.Instance, telemetry);
             Assert.False(runtime.Owns("missing"));
             var issued = JsonSerializer.SerializeToElement(await runtime.IssueAsync(null, default), new JsonSerializerOptions(JsonSerializerDefaults.Web));
             var id = issued.GetProperty("credential").GetProperty("certificateId").GetString()!;
@@ -206,6 +207,10 @@ public sealed class FoundryTests
             Assert.False(await runtime.AllowsMtlsAsync(record with { Agent = record.Agent with { AgentIdentityId = "other" } }, default));
             var run = JsonSerializer.SerializeToElement(await runtime.InvokeAsync(new FoundryCallRequest(id, "P-103"), default));
             Assert.Contains("200", run.ToString());
+            Assert.Equal(3, telemetry.Recent().Count);
+            Assert.All(telemetry.Recent(), row => Assert.Equal("allowed", row.Outcome));
+            Assert.Single(telemetry.Recent().Select(row => row.TraceId).Distinct());
+            Assert.DoesNotContain("agent-token", JsonSerializer.Serialize(telemetry.Recent()));
             handler.GraphDenied = true;
             await Assert.ThrowsAsync<ApiException>(() => runtime.IssueAsync(id, default));
             var pendingState = JsonSerializer.SerializeToElement(await runtime.StatusAsync(default), new JsonSerializerOptions(JsonSerializerDefaults.Web));

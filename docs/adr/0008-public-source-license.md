@@ -1,5 +1,11 @@
 # ADR 0008: Source publication and historical template restrictions
 
+This architecture decision record (ADR) preserves the source-sharing decisions
+in date order. Earlier restrictions below are historical. The final section
+records the explicit public-source request. A repository stores source code
+and its history. MIT is the name of the current open-source license.
+Resource IDs identify cloud objects; they are not passwords or private keys.
+
 - Status: superseded by explicit personal public publication on 2026-12-03
 - Date: 2026-10-21
 - Context: The requested output is public, but the required source template is marked Internal and its README limits the license to internal Microsoft EPS use.

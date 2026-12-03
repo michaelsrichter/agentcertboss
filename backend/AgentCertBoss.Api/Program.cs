@@ -76,6 +76,11 @@ builder.Services.AddSingleton(_ => new AgentCertificateClient(
 builder.Services.AddSingleton(_ => new FoundryAgentClient(
     new HttpClient { Timeout = TimeSpan.FromSeconds(90) }, foundryOptions));
 builder.Services.AddSingleton<FoundryRuntime>();
+builder.Services.AddSingleton(_ => RequestTelemetry.FromEnvironment(
+    builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot")));
+builder.Services.AddSingleton(services => new MonitorReader(
+    services.GetRequiredService<RequestTelemetry>(), new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
+    Environment.GetEnvironmentVariable("CERT_MONITOR_WORKSPACE_ID")));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -234,7 +239,7 @@ app.MapPost("/v1/demo/reset", async (DemoRuntime runtime, CancellationToken canc
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .RequireRateLimiting("api");
-foreach (var page in new[] { "/agent", "/foundry", "/about", "/status", "/reference" })
+foreach (var page in new[] { "/agent", "/foundry", "/monitor", "/about", "/status", "/reference" })
 {
     app.MapFallbackToFile(page, "index.html");
 }
@@ -249,6 +254,11 @@ app.MapPost("/v1/certificates/enroll/csr", async (
         CancellationToken cancellationToken) =>
         Results.Ok(await service.EnrollAsync(request, cancellationToken)))
     .RequireRateLimiting("api");
+
+app.MapGet("/v1/monitor/status", (MonitorReader reader) => Results.Ok(reader.Status()))
+    .RequireRateLimiting("api");
+app.MapGet("/v1/monitor/logs", async (MonitorReader reader, CancellationToken cancellationToken) =>
+    Results.Ok(await reader.ReadAsync(cancellationToken))).RequireRateLimiting("api");
 
 app.MapGet("/v1/certificates", async (
         string? agentIdentityId,

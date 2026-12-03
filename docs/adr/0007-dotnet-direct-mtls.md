@@ -1,8 +1,14 @@
 # ADR 0007: Use .NET for direct mTLS
 
+This architecture decision record (ADR) explains the server choice.
+Transport Layer Security (TLS) protects a connection. Mutual TLS (mTLS)
+checks certificates on both sides. An application programming interface (API)
+handles requests from software. Kestrel is the .NET web server. It lets the
+API inspect a caller's certificate directly.
+
 - Status: accepted
 - Date: 2026-10-21
-- Context: The demo must terminate mTLS at the API and inspect a presented client certificate. Kestrel exposes the certificate directly to the request handler.
+- Context: The secure mTLS connection must end at the API so it can inspect the caller's certificate. Kestrel exposes that certificate to the request handler.
 - Decision: Use a .NET 10 minimal API for certificate issuance, inventory, token validation, and the mTLS endpoint.
 - Consequences:
   - Kestrel can require a client certificate on a dedicated local TLS listener.

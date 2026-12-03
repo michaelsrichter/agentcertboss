@@ -1,5 +1,13 @@
 # ADR 0002: Azure Developer CLI (azd) as the deploy standard
 
+This architecture decision record (ADR) describes the template's original
+deployment plan. A command-line interface (CLI) runs commands. Azure Developer
+CLI (`azd`) sets up resources and publishes code. Continuous integration and
+delivery (CI/CD) checks and publishes changes automatically. OpenID Connect
+(OIDC) lets that process prove identity without storing a client password.
+Idempotent means repeating a command reaches the same intended state.
+The current app's deployment steps are in [Deployment](../operations/deploy.md).
+
 - Status: accepted
 - Date: 2026-08-05
 - Context: `eps-demo-devx` requires a single command that brings up the whole

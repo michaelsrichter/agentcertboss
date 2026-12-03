@@ -138,8 +138,8 @@ test('agent workspace separates explanatory lifecycle and identity mapping from 
   assert.match(f.doc.querySelector('.association-card').textContent, /blueprint-id/);
   assert.match(f.doc.querySelector('.association-card').textContent, /<untrusted>/);
   assert.match(f.doc.querySelector('.flow-a').textContent, /fmi_path/);
-  assert.match(f.doc.querySelector('.flow-b').textContent, /loopback listener, not the external App Service edge/);
-  assert.match(f.doc.querySelector('#foundry-result').textContent, /No cached or invented result/);
+  assert.match(f.doc.querySelector('.flow-b').textContent, /loopback, a connection inside this server, not the public App Service entry point/);
+  assert.match(f.doc.querySelector('#foundry-result').textContent, /Run a check to see a new result/);
   assert.equal(f.doc.querySelector('#flow-a-result'), null);
   assert.ok(f.doc.querySelector('.reference-strip a[href="/reference/docs/api/authentication-stack.html"]'));
   assert.equal(f.requests.length, 2);
@@ -169,6 +169,16 @@ test('flow evidence reports success and failure independently, including missing
   await click(f.doc, '#foundry-call');
   assert.match(f.doc.querySelector('#flow-a-result .badge').textContent, /No evidence returned/);
 });
+test('safe trace ID links to request logs without claiming cloud delivery', async () => {
+  const f = fixture();
+  f.result.tool.monitoring = { traceId: '<safe-trace>' };
+  await showFoundry(f.doc, f.services);
+  await click(f.doc, '#foundry-call');
+  assert.match(f.doc.querySelector('#foundry-result').textContent, /Trace ID: <safe-trace>/);
+  assert.match(f.doc.querySelector('#foundry-result').textContent, /does not prove that Azure Monitor stored/);
+  assert.ok(f.doc.querySelector('#foundry-result a[href="/monitor"]'));
+  assert.equal(f.doc.querySelector('#foundry-result safe-trace'), null);
+});
 test('expired verified keys are not defaults, rotation candidates or registration signers', async () => {
   const f = fixture();
   f.state.credentials[0].registration = 'verified';
@@ -189,7 +199,7 @@ test('expired verified keys are not defaults, rotation candidates or registratio
   assert.equal(f.doc.querySelector('#foundry-certificate').value, '');
   assert.equal(f.doc.querySelector('#foundry-call').disabled, true);
   assert.equal(f.doc.querySelector('#foundry-enroll'), null);
-  assert.match(f.doc.querySelector('.credential-warning').textContent, /operator for recovery/);
+  assert.match(f.doc.querySelector('.credential-warning').textContent, /operator to recover access/);
   assert.equal(f.doc.querySelectorAll('#foundry-certificate option').length, 3);
   await f.doc.querySelector('#foundry-certificate').onchange({ target: { value: 'expired' } });
   assert.equal(f.doc.querySelector('#foundry-call').disabled, false);

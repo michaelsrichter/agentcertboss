@@ -3,6 +3,19 @@
 This folder is the source of truth for the demo. The root README is a short
 start guide.
 
+New to certificates? Start with **What the app does**, then follow the
+**Code tour**. Open the API inventory only when you need exact service calls.
+An application programming interface (API) handles requests from software.
+A software development kit (SDK) is a library that helps make those calls.
+An architecture decision record (ADR) explains a design choice.
+
+The standards table is a technical checklist, not a live test. Bicep defines
+Azure resources as code. Managed Identity lets the app call Azure without
+keeping an Azure password. Private Link provides a private service connection.
+Mutual Transport Layer Security (mTLS) checks certificates on both sides of a
+secure connection. Continuous integration (CI) runs tests when code changes.
+The linked pages explain each check and its limits.
+
 | Topic | Page |
 |---|---|
 | What the app does | [Architecture overview](architecture/overview.md) |

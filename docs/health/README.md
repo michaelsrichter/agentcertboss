@@ -1,5 +1,9 @@
 # Health check
 
+An application programming interface (API) handles requests from software.
+HTTP is the protocol used to send these requests. A liveness check only
+asks whether the API process is running.
+
 `GET /health` returns `{"status":"ok"}` when the local API is running. This is
 a liveness check only. It does not prove that Microsoft Entra, Microsoft
 Foundry, Microsoft Graph, or an Azure resource is reachable.

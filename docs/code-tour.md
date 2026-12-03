@@ -5,6 +5,23 @@ excerpts below are **extracted from the current source during the web build**.
 The build fails if a named anchor disappears. No private keys, tokens, secret
 values, or private configuration are published.
 
+**Terms for this walkthrough:**
+
+- An **application programming interface (API)** handles requests from software.
+  A **software development kit (SDK)** is a library that helps call a service.
+- **Public key infrastructure (PKI)** is the system used to issue and check
+  certificates. A **certificate authority (CA)** signs them.
+- A **runtime** is the server code that runs the tool. A **managed identity**
+  is an Azure-managed identity used by that server.
+- A **certificate signing request (CSR)** carries the public key for signing.
+  A **Personal Information Exchange (PFX)** file holds a certificate and private key.
+- **Transport Layer Security (TLS)** protects a connection. **Mutual TLS
+  (mTLS)** checks certificates on both sides. **Loopback** keeps the connection
+  inside the server. **HTTP** is the protocol used for the API requests.
+- **Entra** manages identities in a tenant, or organization directory.
+  **Graph** manages its records. A parent blueprint holds the public certificate;
+  the child Agent ID names the agent asking for access.
+
 ## Start in the two workspaces
 
 Open the **Agent Cert Boss** PKI console at `/` to see issuance, public
@@ -127,8 +144,9 @@ A generated `GraphKeyId` alone is still only a proposed identifier.
 
 ## 5. A signed assertion authenticates the blueprint
 
-For Pattern A, the runtime signs a short-lived JWT assertion using the
-certificate's private key. A JWT is a signed message with claims. The
+For Pattern A, the runtime signs a short-lived JSON Web Token (JWT) assertion
+using the certificate's private key. This JWT is a signed message with claims,
+or facts about the caller and intended use. The
 assertion includes the blueprint as issuer and subject, the tenant token
 endpoint as audience, a short expiry and a unique `jti` to identify it.
 `X509SigningCredentials` adds the certificate thumbprint header.
@@ -203,13 +221,14 @@ by this runtime; it is not an extra directory-enforced restriction.
 {"file":"backend/AgentCertBoss.Api/AgentCertificateClient.cs","anchor":"private async Task WriteKeysAsync(","lines":23}
 ```
 
-The client preserves unrelated key objects, applies `If-Match` when an ETag is
-returned, and checks all expected key IDs and exact public bytes. Graph can
-briefly read back stale data after a successful write, so only reads are
-retried, at most eight times with three-second intervals. A mismatch remains
-an explicit conflict; the mutation is never blindly repeated. Without an ETag,
-one app worker's semaphore is not a distributed transaction. Do not make
-concurrent owner/portal credential edits.
+The client preserves other keys. When Graph returns an ETag, a value that marks
+the record version, it sends `If-Match` to check that version before updating.
+It then checks all expected key IDs and exact public bytes. Graph may briefly
+return old data after a successful write. Only reads are retried, at most
+eight times with three-second intervals. A mismatch stays a visible conflict;
+the write is never blindly repeated. Without an ETag, the app's local lock
+cannot protect against another controller. Do not edit credentials in the
+portal while the controller is updating them.
 
 The specialized `addKey` action returned 401 even with a bearer that passed
 Graph GET. Its exact failure remains unexplained. The supported PATCH route
@@ -233,8 +252,9 @@ and leaves retryable evidence; it is not reported as successful removal.
 ```
 
 Already-issued API tokens may remain valid until their expiry. Removing a
-Graph credential stops **new** token acquisition after identity-service
-propagation; it does not erase existing bearer tokens. mTLS checks local
+Graph credential stops **new** token requests after the identity servers
+catch up; it does not erase existing bearer tokens. A bearer token is a signed
+proof that a caller presents for access. mTLS checks local
 inventory on each call, so local retirement denies it immediately.
 
 This automatic cutover was verified in Azure: Graph read-back confirmed the
@@ -263,6 +283,32 @@ Foundry receives the tool output and writes its final answer. That answer is
 escaped as text, not inserted as executable HTML. Tool status is shown
 separately, so a fluent answer cannot hide failed authentication.
 
+## 10. Request logs show the result, not the credential
+
+The agent run and each completed flow get a linked log record. A **trace ID**
+is a random code that links these steps. The runtime starts it before the
+model call. It records actual status codes and elapsed time, not the request
+or response text. The final model reply must finish before the whole run can
+be marked complete.
+
+```source-snippet
+{"file":"backend/AgentCertBoss.Api/FoundryRuntime.cs","anchor":"using var requestLog = telemetry?.Start();","lines":4}
+```
+
+The logger sends only this named source to Azure Monitor. It has no input
+for a token, password, key, certificate, prompt, answer or raw error.
+Only fixed field names and safe result values are set here:
+
+```source-snippet
+{"file":"backend/AgentCertBoss.Api/RequestTelemetry.cs","anchor":"activity?.SetTag(\"demo.event\", step);","lines":10}
+```
+
+The browser can read a fixed safe view of stored cloud rows, using the
+server's managed identity. It never gets an Azure token or a free-form query
+box. [Request logs](/monitor) clearly separates local prepared events from
+rows read back from Azure. [Logging details](telemetry/events.md) explain
+delivery delays, roles, privacy checks and cost limits.
+
 ## Tests and operational checks
 
 | Evidence | What it proves | What it does not prove |
@@ -273,6 +319,7 @@ separately, so a fluent answer cannot hide failed authentication.
 | `ApiIntegrationTests.TokenEndpointChecksSignatureIssuerAudienceLifetimeRoleAndIdentity` | Actual API JWT authentication and authorization checks with test signing keys | Real Entra token acquisition |
 | `tools/smoke-hosted.ps1` | Hosted password boundary and scripted real-mTLS lifecycle | Foundry certificate registration |
 | Foundry view and operator helper | Live configured model invocation and safe identity/certificate evidence | Any step explicitly labeled blocked or pending |
+| `RequestTelemetryTests` | Only approved fields are exported; caller credential markers and raw cloud text are excluded; interrupted requests fail visibly | A guarantee about every old log or every future change |
 
 For trust boundaries, see the [architecture maps](architecture/diagram.md).
 For remaining work, see [known issues](operations/known-issues.md). For running
