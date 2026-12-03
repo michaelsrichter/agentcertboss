@@ -8,6 +8,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
+if (Test-Path '.artifacts\azure-personal-context\azureProfile.json') {
+    $env:AZURE_CONFIG_DIR = Join-Path $root '.artifacts\azure-personal-context'
+}
 $account = az account show --subscription $SubscriptionId -o json --only-show-errors | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $account.tenantId -ne 'a695dc2e-a4da-48d4-98e6-a913170f30c0') { throw 'The approved personal tenant is not selected.' }
 node .\frontend\build.mjs
@@ -23,6 +26,10 @@ $azd = if (Test-Path '.artifacts\azd-1.40.1\azd-windows-amd64.exe') { Join-Path 
 $env:AZURE_DEV_USER_AGENT = 'microsoft_foundry_skill'
 if (Test-Path '.artifacts\azd-personal-config\config.json') { $env:AZD_CONFIG_DIR = Join-Path $root '.artifacts\azd-personal-config' }
 if ($DeployHosted) {
+    $defaultSubscription = az account show --query id -o tsv --only-show-errors
+    if ($LASTEXITCODE -ne 0 -or $defaultSubscription -ne $SubscriptionId) {
+        throw 'azd uses the Azure CLI default account. Select the personal subscription in an isolated AZURE_CONFIG_DIR before hosted deployment; do not change another session''s global account.'
+    }
     & $azd deploy certificate-agent --no-prompt
     if ($LASTEXITCODE -ne 0) { throw 'Foundry deployment did not complete. Inspect its version before retrying.' }
 }

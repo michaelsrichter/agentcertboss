@@ -35,6 +35,13 @@ azd held a corporate sign-in while Azure CLI was signed into the personal
 tenant. An isolated azd configuration delegated to the already authenticated
 personal CLI without changing global sign-in.
 
+During release, the shared Azure CLI default later changed back to a corporate
+subscription. Explicit `--subscription` still protected resource commands, but
+azd's delegated authentication used the CLI default user. A task-local
+`AZURE_CONFIG_DIR` selected the cached personal account without changing the
+shared profile. The release script now rejects a mismatched default before a
+hosted deploy. Private authentication caches are never committed.
+
 The existing template's budget parameter file also interfered with hosted
 packaging. Hosted deployment now has its own existing-project infrastructure
 path. Existing-source initialization populated the required project binding;
