@@ -155,9 +155,13 @@ public sealed class PortalAndHostTests
             if (request.RequestUri!.Host == "vault.test") { return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)); }
             Assert.Equal("foundry.test", request.RequestUri.Host);
             Assert.Contains("/endpoint/protocols/invocations", request.RequestUri.AbsolutePath);
+            if (HostedCalls == 0) { Assert.DoesNotContain("agent_session_id", request.RequestUri.Query); }
+            else { Assert.Contains("agent_session_id=portal-owned-test-session-1234", request.RequestUri.Query); }
             HostedCalls++;
-            return Task.FromResult(new HttpResponseMessage(FailHosted ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
-            { Content = JsonContent.Create(new { receivedBy = "foundry-endpoint" }) });
+            var response = new HttpResponseMessage(FailHosted ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
+            { Content = JsonContent.Create(new { receivedBy = "foundry-endpoint" }) };
+            response.Headers.Add("x-agent-session-id", "portal-owned-test-session-1234");
+            return Task.FromResult(response);
         }
     }
     private sealed class TestEnvironment : IDisposable
