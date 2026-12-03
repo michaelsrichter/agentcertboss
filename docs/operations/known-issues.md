@@ -142,6 +142,16 @@ A repeat approximately 25 seconds later returned token API 200 and mTLS 200.
 The transient denial was displayed, not converted into a success. Avoid
 blind repeated paid calls while waiting for registration propagation.
 
+### Request-log read-back query
+
+The 3 December release check found a query error, not a missing identity
+permission. Azure had stored the request logs, but the website's read-back
+query returned HTTP 502 because Azure rejected its unquoted `time` column
+name with HTTP 400. The fixed query quotes that name when selecting and
+sorting records. Running the exact corrected query against the real workspace
+returned the eight approved columns, including allowed and denied checks.
+No broader permission or new Azure resource was needed.
+
 ## Historical FDPO blocker: corporate policy rejects the demonstration issuer
 
 **Observed 2026-10-22.** The real Foundry prompt agent, distinct Entra Agent

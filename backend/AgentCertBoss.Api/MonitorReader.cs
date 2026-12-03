@@ -12,13 +12,13 @@ public sealed class MonitorReader(RequestTelemetry telemetry, HttpClient client,
         AppDependencies
         | where TimeGenerated > ago(24h) and AppRoleName == "agentcertboss-runtime"
         | where tostring(Properties["demo.event"]) in ("agent_request", "access_check")
-        | project time=TimeGenerated, traceId=OperationId,
+        | project ['time']=TimeGenerated, traceId=OperationId,
             step=tostring(Properties["demo.event"]), flow=tostring(Properties["demo.flow"]),
             statusCode=toint(Properties["demo.status_code"]),
             durationMs=todouble(Properties["demo.duration_ms"]),
             outcome=tostring(Properties["demo.authz.outcome"]),
             release=tostring(Properties["demo.release"])
-        | top 50 by time desc
+        | top 50 by ['time'] desc
         """;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly TokenCredential? _credential = telemetry.Enabled ? credential ?? RequestTelemetry.CreateCredential() : null;
@@ -62,7 +62,7 @@ public sealed class MonitorReader(RequestTelemetry telemetry, HttpClient client,
                 if (!response.IsSuccessStatusCode)
                 {
                     throw new ApiException(502, "monitor_query_failed",
-                        $"Azure Monitor returned HTTP {(int)response.StatusCode}. Check workspace access, the hosting identity's Log Analytics Reader role, and service health.");
+                        $"Azure Monitor returned HTTP {(int)response.StatusCode}. Check query setup, workspace access, the hosting identity's Log Analytics Reader role, and service health.");
                 }
                 using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
                 if (json.RootElement.TryGetProperty("error", out _))

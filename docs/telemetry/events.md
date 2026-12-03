@@ -90,6 +90,19 @@ header, waits for that run's rows, and searches those stored traces for it.
 This tests the current path; it is not a promise about every future code change
 or every old Azure log.
 
+### Live check on 3 December 2026
+
+A real Foundry run returned HTTP 200 for both certificate flows. Azure stored
+three linked records: the agent run, the Entra token check and the mutual TLS
+check. An operator searched the complete stored rows, not just this website's
+selected columns. The made-up credential marker and caller trace context each
+had **zero matches**.
+
+A separate expired-certificate run also reached Azure Monitor: the Entra
+check returned 401, and mutual TLS stopped before any HTTP response. The
+agent-run summary recorded failed access, not success. This is evidence for
+these tested runs, not a scan of all historical Azure records.
+
 ## Limits, privacy and cost
 
 The workspace keeps data for 30 days and has a 0.05 GB daily target cap.
