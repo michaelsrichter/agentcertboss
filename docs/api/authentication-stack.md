@@ -15,7 +15,11 @@ directory records. **Transport Layer Security (TLS)** protects a connection;
 
 There are two production `.csproj` projects. The agent project targets .NET
 10 and uses these compiled **NuGet packages**, downloadable .NET libraries.
-This is build evidence, not proof of a successful hosted deployment.
+Package compilation is build evidence. Separate live verification on
+3 December 2026 also passed hosted enrollment, registration, both access
+flows, rotation, and retired-key denial. The captured deployment was
+`certificate-agent:3`, with `hostingMode=foundry-hosted-agent-framework` and
+`practiceModel=false`; the version is not a permanent “latest” setting.
 
 | Package | Compiled version | Job |
 |---|---|---|
@@ -159,6 +163,18 @@ Status zero means no HTTP response. Missing evidence is not success.
 Azure sign-in and workspace read permissions are required; cloud ingestion
 can take minutes. A trace ID alone is not proof that Azure stored the record.
 
+The recorded live run returned Flow A 200 and network mTLS Flow B 200 under
+trace `77f7c9cfb8cf6c3eb66212e283edc057`. Executing the exact decoded link
+queries selected Flow A span `b8f5f48268471ff3` and Flow B span
+`36fce4a967635585`, one stored row each.
+
+After replacement and retirement, the first key's fresh token request
+returned 401 and mTLS returned 403 under trace
+`10f4faaa10b109115b021c906e3afd4e`. A later browser check of the replacement
+returned 200 for both flows under `5f1dec413b95dc2e9cdf191b51c1ab54`.
+A forged public `X-ARR-ClientCert` header without TLS key possession was
+also rejected by the target with 401.
+
 ## Three identities, not one
 
 1. **Visitor:** the shared operator-provided website password opens each host
@@ -191,7 +207,8 @@ This table states what each integration proves and what it does not.
 | Entra OAuth token endpoints | Certificate assertion to T1; child exchange to T2 for the maintenance API |
 | Remote maintenance token endpoint | Checks Entra token signature, issuer, audience, dates, child, and role |
 | `CertificateTransport.cs` and target App Service TLS endpoint | `HttpClientHandler.ClientCertificates` performs the real network handshake, followed by strict chain/inventory/mapping checks |
-| OpenTelemetry and Azure Monitor exporter | Only `CertificateAgent.SafeRequests` custom safe spans; service `certificate-agent-runtime`; no framework, HTTP/body, or general `ILogger` export |
+| Named safe request logger | `CertificateAgent.SafeRequests`, service `certificate-agent-runtime`; allowlisted input and three approved rows for a two-flow run |
+| Hosted SDK/platform telemetry | The live complete trace also stored a standard tool-metadata span; it is outside the website's eight-field view and has no `demo.event` |
 | Azure Monitor query link / Logs API | Direct per-flow portal investigation and fixed safe cloud read-back |
 
 The mock CA is not an EJBCA SDK adapter. A future enterprise CA adapter must
@@ -201,13 +218,23 @@ The hosted process cannot reach the old private vault. Its new Key Vault
 uses a public endpoint with Entra role-based authorization. This is a
 [private-network gap](../architecture/azure-services.md#network-and-operations-limits),
 not anonymous secret access. The hosted deployment and live flow evidence
-remain under verification at the 3 December 2026 checkpoint.
+were verified on 3 December 2026; the private-network gap remains.
 
 The canonical cloud-row query filters `AppRoleName` to
-`certificate-agent-runtime`, excluding historical monolith traces.
-Per-flow portal links currently compare raw dependency `Id` to the returned
-16-character span ID. The SDK's stored ID format and each link's live query
-result still need verification. Link construction is not ingestion proof.
+`certificate-agent-runtime` and approved `demo.event` values. It intentionally
+returned three approved rows from the browser trace's four stored spans,
+excluding historical monolith traces and the SDK-only tool span.
+Per-flow portal links compare raw dependency `Id` to the returned 16-character
+span ID. The exact live queries matched one stored span each. The browser's
+per-flow and whole-run link addresses matched the returned URLs.
+
+The app's safe logger does not accept credentials, prompts, or answers.
+It does not configure broad HTTP/body or general application-log export.
+The complete trace can still include SDK metadata, including tool name,
+description, call ID, and content-tracking identifiers. The framework receives
+no private key, bearer token, or certificate blob in its tool result.
+Do not treat the eight-field website projection as an inventory of every
+platform property. See the [full stored-trace check](../telemetry/events.md#recorded-live-evidence-3-december-2026).
 
 Official references: [Agent Framework](https://learn.microsoft.com/agent-framework/),
 [Foundry hosted agents](https://learn.microsoft.com/azure/ai-foundry/agents/concepts/hosted-agents),

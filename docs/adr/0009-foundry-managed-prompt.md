@@ -9,7 +9,7 @@ A managed identity is an Azure-managed identity used by the server.
 A tenant is an organization directory. Mutual Transport Layer Security (mTLS)
 checks certificates on both sides of a secure connection.
 
-- Status: Accepted; personal certificate flow and automatic Graph credential lifecycle verified.
+- Status: Historical; superseded by [ADR 0011](0011-two-project-boundary.md) on 3 December 2026.
 - Date: 2026-10-22.
 
 ## Context

@@ -1,25 +1,30 @@
 # Model content and tool safeguards
 
-The Foundry view invokes a real managed prompt agent using the existing model
-deployment configured in `config/models.json`. The separate scripted lab has
-no model call. Foundry inference is subject to the existing deployment's
-platform content filters; no filter policy was disabled for this demo.
+Microsoft Agent Framework runs inside the real Foundry hosted process. The
+model deployment comes from configuration. Its existing platform content
+filters remain enabled. The generic certificate service has no model or
+prompt code.
 
-The observed live model response contained platform content-filter results.
-That is not a claim that every attack was evaluated or that a custom safety
-evaluation suite was run.
+No separate safety evaluation suite is claimed. Continuous integration uses
+`FAKE_AI=1` and fake external services, not paid model calls.
 
-## Tools are not trusted instructions
+## A model cannot grant access
 
-The runtime accepts exactly one approved `check_maintenance` function call.
-It checks the tool name, count and exact synthetic asset before execution.
-The model cannot choose an outbound URL, invoke arbitrary code, register a
-tenant identity or download a private key.
+The registered C# tool fixes the chosen asset, certificate and flow in a
+closure, a function that keeps those server-controlled values. The model
+cannot choose a URL, private key or directory identity. The tool can execute
+once per check. The framework loop permits at most two model requests, with
+800 output tokens per response. Unknown or repeated tool requests do not
+become successful evidence.
 
-The final model answer is escaped as text. Actual authentication outcomes
-are displayed separately from that answer. An optimistic sentence cannot
-convert an Entra or mTLS denial into access.
+Certificate enrollment and directory lifecycle actions are explicit commands.
+They do not require a model call. The private key, PFX, password, signed
+assertions and bearer tokens are never returned to the model.
 
-Use synthetic prompts only. Do not place credentials, employee details,
-customer information or private certificate keys in prompts. Model requests
-incur usage charges even when the subsequent authentication attempt fails.
+The browser escapes the model answer as text. It shows actual HTTP results,
+trace IDs and Azure Monitor links separately. An optimistic model sentence
+cannot change an Entra or mTLS denial into permission.
+
+Use made-up device data only. Do not put credentials, employee details,
+customer data or workplace conversations in prompts. A failed authentication
+check can still consume model tokens.

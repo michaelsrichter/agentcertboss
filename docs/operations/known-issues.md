@@ -42,6 +42,29 @@ azd's delegated authentication used the CLI default user. A task-local
 shared profile. The release script now rejects a mismatched default before a
 hosted deploy. Private authentication caches are never committed.
 
+The first portal status call returned 403 even with the correct consumer role.
+It was reusing an operator-created Foundry session. Sessions are caller-bound.
+The gateway now creates and saves its own session under its managed identity,
+separately for each deployed version. The corrected portal returned real hosted
+status without a broader permission grant.
+
+The full new journey then passed: hosted enrollment, exact public-key
+registration, fresh verification, remote token API 200 and network mTLS 200.
+Rotation verified a replacement before retirement; the retired key returned
+fresh-token 401 and mTLS 403. A forged public certificate header without a
+TLS private key was rejected with 401.
+
+Actual Azure Monitor link queries each found one matching flow span. The
+complete browser-run trace contained three approved request rows plus a
+standard SDK tool span. All four were checked: the synthetic credential marker
+and untrusted caller trace each had zero matches. This does not claim that all
+Azure records have only the website's eight fields.
+
+After those checks, the generic CA's nine obsolete agent-runtime files were
+removed following a Windows-protected backup and exact file hash/version
+checks. Its old Graph, Foundry and Monitor permissions were removed. The CA's
+own key, vault access and public inventory were preserved.
+
 The existing template's budget parameter file also interfered with hosted
 packaging. Hosted deployment now has its own existing-project infrastructure
 path. Existing-source initialization populated the required project binding;

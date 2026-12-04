@@ -13,7 +13,6 @@ param deployerPrincipalId string
 param hostedPrincipalId string = ''
 param provisionHostedSecretRole bool = false
 param hostedAgentVersion string = '1'
-param sharedSessionId string
 param pkiUrl string = 'https://app-certboss-personal-xdpj7n.azurewebsites.net'
 param projectEndpoint string = 'https://certboss-personal-foundry.services.ai.azure.com/api/projects/certboss'
 param modelDeployment string = 'gpt-4.1-mini'
@@ -113,7 +112,6 @@ var commonSettings = [
   { name: 'CERTAGENT_VAULT_URL', value: stateVault.properties.vaultUri }
   { name: 'CERTAGENT_NAME', value: 'certificate-agent' }
   { name: 'CERTAGENT_VERSION', value: hostedAgentVersion }
-  { name: 'CERTAGENT_SESSION_ID', value: sharedSessionId }
   { name: 'CERTAGENT_HOST_PRINCIPAL_ID', value: hostedPrincipalId }
   { name: 'AZURE_AI_PROJECT_ENDPOINT', value: projectEndpoint }
   { name: 'AZURE_AI_MODEL_DEPLOYMENT_NAME', value: modelDeployment }

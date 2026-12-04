@@ -87,9 +87,19 @@ Foundry-hosted Agent Framework runtime reports active.
 
 A running website, an existing model, a created agent version, or an old
 successful demo does not prove that the new hosted process is deployed.
-At the 3 December 2026 documentation checkpoint, the source compiles but the
-new hosted deployment and its live flows are still being verified. No final
-hosted success is claimed here.
+Live verification on 3 December 2026 went further: Foundry
+`certificate-agent:3` reported `foundry-hosted-agent-framework` with
+`practiceModel=false`. Hosted enrollment, public-key registration, fresh
+verification, and both real access flows passed. That is the version recorded
+for these checks, not a permanent “latest version.”
+
+The first hosted run returned HTTP 200 for Flow A and network mTLS Flow B.
+The exact Azure Monitor link queries each returned one stored flow span.
+A replacement was then registered and verified. After retirement, the old
+key's fresh token request returned 401 and its mTLS call returned 403.
+A later browser run of the replacement returned 200 for both flows.
+See the [recorded runs and trace IDs](../telemetry/events.md#recorded-live-evidence-3-december-2026).
+
 The UI shows returned flow outcomes, trace IDs, and Azure Monitor links
 separately from the model's answer. A trace ID alone does not prove cloud storage.
 
@@ -103,6 +113,17 @@ Expected portal addresses are
 maintenance target is
 `https://app-certagent-target-xdpj7n.azurewebsites.net`.
 These addresses describe configuration, not proof of a successful deployment.
+
+The live browser review covered desktop and 320-pixel phone layouts in light
+and dark mode. Twelve screenshots showed no horizontal overflow or script
+errors. The browser's two per-flow link addresses and whole-run link matched
+the returned URLs. A public `X-ARR-ClientCert` header without a TLS
+private-key proof was separately rejected by the target with HTTP 401.
+
+Nine legacy consumer-key and manifest files from the combined app were removed
+from the CA runtime folder after a protected backup and exact-file checks.
+No client private-key files remained there at inspection. The CA's own
+signing key is separate. See the [cleanup boundary](../code-tour.md#5-the-hosted-owner-protects-the-completed-credential).
 
 See the [system map](diagram.md), [data flow](data-flow.md),
 [code tour](../code-tour.md), and [boundary decision](../adr/0011-two-project-boundary.md).

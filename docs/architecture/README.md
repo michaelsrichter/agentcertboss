@@ -8,6 +8,11 @@ Start with the [system diagram](diagram.md). It is a design map, not evidence
 that a hosted agent is running. Check the agent website's reported hosting
 state and the returned evidence from a new run.
 
+The [3 December 2026 live evidence](../telemetry/events.md#recorded-live-evidence-3-december-2026)
+records hosted enrollment, both successful access flows, exact Azure Monitor
+link queries, replacement and retirement, and an old-key denial. It is
+recorded proof of those runs, not a guarantee of future access.
+
 These pages explain the boundaries and the code behind them.
 
 | Page | What it explains |
@@ -21,6 +26,7 @@ These pages explain the boundaries and the code behind them.
 | [API inventory](../api/authentication-stack.md) | Separate certificate and agent contracts |
 | [ADR 0011](../adr/0011-two-project-boundary.md) | Why this replaces the combined application |
 
-Earlier architecture decisions remain historical records. They do not prove
-the new Foundry-hosted process is deployed. Current operations and platform
-limits are tracked in [known issues](../operations/known-issues.md).
+Earlier architecture decisions remain historical records. The live checks
+now verify the hosted process and selected flows; the diagram alone does not.
+Current operations and platform limits are tracked in
+[known issues](../operations/known-issues.md).

@@ -25,6 +25,11 @@ public sealed class TraceLinksTests
         Assert.DoesNotContain("Id ==", Decode(TraceLinks.AzureMonitor(Workspace, trace)).Replace("OperationId ==", ""));
         Assert.Throws<InvalidOperationException>(() => TraceLinks.AzureMonitor(Workspace, "'| search *"));
         Assert.Throws<InvalidOperationException>(() => TraceLinks.AzureMonitor("https://evil.invalid", trace));
+        const string tenant = "a695dc2e-a4da-48d4-98e6-a913170f30c0";
+        var tenantLink = TraceLinks.AzureMonitor(Workspace, trace, span, tenant);
+        Assert.StartsWith($"https://portal.azure.com/#@{tenant}/blade/", tenantLink);
+        Assert.Equal(query, Decode(tenantLink));
+        Assert.Throws<InvalidOperationException>(() => TraceLinks.AzureMonitor(Workspace, trace, span, "wrong-directory"));
     }
 
     [Theory]

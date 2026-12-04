@@ -59,9 +59,14 @@ Never overwrite an existing credential secret with an empty initializer.
 
 Build only after the final public commit so both HTML code tours link to that
 revision. `deploy-split.ps1` builds independent packages, verifies the active
-hosted agent, obtains a server-assigned shared session, updates role-specific
+hosted agent, checks it without a model call, updates role-specific
 settings, then stops each site before replacing its binaries. It restarts each
 site even if upload fails. A ZIP receipt is not functional verification.
+
+The portal creates its own Foundry session with its managed identity. It saves
+only that public handle and version in portal storage. An operator-created
+session cannot be handed to the portal: Foundry rejects a different caller.
+When the active agent version changes, the portal creates a new session.
 
 The first issuer cutover backs up the public inventory and changes legacy
 owner fields to the generic owner contract. The stopped-site migration uses

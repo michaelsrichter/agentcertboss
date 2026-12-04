@@ -116,3 +116,24 @@ The evidence panel labels **Open Flow A in Azure Monitor** and
 Azure sign-in and workspace permissions are required. Wait for cloud ingestion,
 then inspect the matching records. A returned trace ID or local prepared event
 does not prove Azure Monitor has stored anything.
+
+## What the live checks showed
+
+On 3 December 2026 the hosted owner created a CSR, enrolled it through the
+generic CA, registered the public certificate on the user-owned blueprint,
+and freshly verified the child identity. Flow A and real network mTLS
+Flow B returned HTTP 200. Exact decoded Azure Monitor link queries each
+selected one stored flow span.
+
+A replacement was then registered and verified. After the first certificate
+was retired, its fresh token request returned 401 and its mTLS call returned
+403. The browser later checked the replacement and received 200 for both.
+A public `X-ARR-ClientCert` header without TLS key possession returned 401
+at the target.
+
+The browser run's complete stored trace had four spans: three approved
+custom request rows and a standard SDK tool-metadata row without `demo.event`.
+The fixed log view intentionally returns only the approved three.
+The framework receives public tool results, not keys, tokens, or certificate
+blobs. That boundary does not mean every platform row has only eight fields.
+See the [trace IDs, span IDs, and checked privacy limits](../telemetry/events.md#recorded-live-evidence-3-december-2026).

@@ -50,7 +50,7 @@ The linked pages explain each check and its limits.
 | No personal contact details | ✅ | Generic owner aliases and fixed metadata; no customer or workplace evidence in public content. |
 | Backend line coverage of at least 70% | ✅ | CI enforces the line coverage threshold. |
 | Frontend line coverage of at least 60% | ✅ | UI interaction tests enforce the threshold; no AI service calls in tests. |
-| Network mutual TLS | ⚠️ | New remote target replaces the former loopback lab. Require fresh hosted allow/denial evidence for each release. |
+| Network mutual TLS | ✅ | Hosted-to-target 200, retired-key 403, and forged-header-without-private-key 401 observed. Require fresh checks before presenting. |
 | Served documentation | ✅ | Every Markdown page is built into navigable HTML. Four color SVG maps, tables, source-extracted code tour and cost pages support mobile and dark mode. |
 | Release stamp and footer | ✅ | Shared build date/revision, personal public repository link and exact source-line links in the HTML code tour. |
 | Real Foundry hosted .NET agent | ✅ | Invocations 2.0 code deployment; Microsoft Agent Framework runs the tool inside Foundry. No prompt-agent fallback. |

@@ -1,21 +1,24 @@
 # Security boundaries
 
-The hosted demo uses shared-password sessions for visitors. The maintenance
-API separately validates a workload token or a real TLS client certificate.
-Neither is a substitute for the other.
+The generic certificate service signs public requests. The hosted agent owns
+its private key. The remote maintenance API decides whether to allow access.
+These are separate responsibilities.
 
-Read [authentication](auth.md), [private-key handling](secrets.md),
-[threats](threat-model.md), [rate limits](rate-limiting.md),
-[privacy](privacy.md) and [model/tool safeguards](content-filtering.md).
+Read [authentication](auth.md), [key custody](secrets.md),
+[threats](threat-model.md), [request limits](rate-limiting.md),
+[privacy](privacy.md) and [model safeguards](content-filtering.md).
 
-Local development management is unauthenticated and loopback-only. Hosted
-management requires the shared-password cookie. Only the exact token-protected
-maintenance route and the separate loopback mTLS route have workload-auth
-exceptions; arbitrary identity headers do not bypass visitor authentication.
+Visitors use separate host-only password sessions. The certificate service
+also accepts narrow machine roles. The maintenance API separately validates
+the child workload token or a real network TLS client certificate.
+Neither proof substitutes for the other.
 
-The real Agent ID certificate is registered in the personal tenant and both
-authentication paths succeeded. Automatic Graph rotation/removal is also verified.
-The hosting identity's explicit credential-only Graph grant is tenant-wide,
-not scoped to this blueprint. Unverified credentials fail closed. This is a
-proof of concept, not a production CA, HSM, identity-governance system or
-per-person administrative portal.
+The hosted platform identity is not the assigned user-owned certificate
+blueprint/child. The former accesses Azure services; the latter demonstrates
+the two API authentication patterns. Hidden platform credentials are not
+replaced.
+
+Graph's explicit credential-management permission remains tenant-wide.
+The new agent vault's public network endpoint is a tracked Private Link gap,
+protected by Entra exact-secret authorization. This demonstration is not
+production PKI or a per-person administrative portal.

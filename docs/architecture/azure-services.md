@@ -26,7 +26,7 @@ operations notes for deployment proof and any platform blocker.
 | Microsoft Graph | Registers and removes the public parent credential | Permissions must be explicitly deployed; never granted by the UI |
 | App Service TLS edge | Checks the client handshake and forwards its public certificate | Target performs strict chain, inventory, and mapping checks afterward |
 | Configured model deployment | Writes an explanation using the approved tool result | No private keys, signed assertions, access tokens, or arbitrary target URLs |
-| Application Insights and Log Analytics | Receive and query safe request traces | Small approved field set; no model or credential content |
+| Application Insights and Log Analytics | Store custom request spans and observed SDK tool metadata | The website's eight-field view is a projection, not every property in the complete platform trace |
 
 The two website hosts share an operator-set password, but their host-only
 cookies are independent. Workload API authentication does not depend on either
@@ -64,15 +64,21 @@ An App Service deployment, a configured model, or a created agent version is
 not evidence of an active hosted container. Do not copy successful results
 from the retired combined application into the new design's proof.
 
-At the 3 December 2026 checkpoint, the compiled hosted deployment is still
-in progress. The root `azure.yaml` describes hosted .NET 10 code with the
-Invocations 2.0 protocol, not a prompt agent.
+The live 3 December 2026 checks used Foundry `certificate-agent:3`.
+Status reported `foundry-hosted-agent-framework` and `practiceModel=false`.
+The hosted owner enrolled its CSR, registered the public key on the chosen
+user-owned blueprint, freshly verified access, and passed both real flows.
+Rotation and old-key denial were also verified. This is captured evidence;
+future versions must be checked through returned status and the build stamp.
+
+The root `azure.yaml` describes hosted .NET 10 code with the Invocations 2.0
+protocol, not a prompt agent.
 
 The operator resolved a deployment-client account mismatch by isolating azd
 configuration with `AZD_CONFIG_DIR` and using the already-authenticated
 personal Azure CLI context. No new login was needed. This fixes the
-deployment client's context; it does not prove the container is running or
-either authentication flow has passed.
+deployment client's context; the separate live runs and stored traces prove
+the tested runtime and flows.
 
 ## Network and operations limits
 
@@ -93,9 +99,16 @@ session files and logs, and verify a supported private network path before
 claiming private connectivity. Do not describe the old private vault as the
 hosted agent's storage.
 
-Exact-secret access, directory permissions, hosted capacity, target TLS
-forwarding, and Azure Monitor ingestion still need deployed verification.
-Unverified access remains a documented gap, not an implied success.
+The recorded live enrollment, registration, rotation, target calls, and
+stored traces exercised the configured hosted access paths. A forged public
+client-certificate header without TLS key possession returned HTTP 401.
+The existing public-network Key Vault gap remains; successful flows do not
+turn that endpoint into a private connection.
+
+The browser's complete stored trace had four rows: three custom approved
+request rows and one standard SDK tool-metadata span. The fixed website
+query intentionally shows only the three approved rows. See the
+[trace evidence and its limits](../telemetry/events.md#recorded-live-evidence-3-december-2026).
 See [known issues](../operations/known-issues.md) and [costs](../cost/README.md).
 
 ## Official documentation and pricing

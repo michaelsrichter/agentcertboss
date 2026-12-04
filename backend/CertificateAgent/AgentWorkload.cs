@@ -220,7 +220,7 @@ public sealed class AgentWorkload(
                 token, mtls, new
                 {
                     traceId = requestLog.TraceId,
-                    azureMonitorUrl = TraceLinks.AzureMonitor(options.WorkspaceResourceId, requestLog.TraceId),
+                    azureMonitorUrl = TraceLinks.AzureMonitor(options.WorkspaceResourceId, requestLog.TraceId, tenantId: options.TenantId),
                     loggingEnabled = telemetry.Enabled
                 });
             return evidence;
@@ -233,7 +233,7 @@ public sealed class AgentWorkload(
 
     private FlowResult Result((int Status, string Body) observed, string stage, string traceId, string spanId) =>
         new(observed.Status, stage, traceId, spanId,
-            TraceLinks.AzureMonitor(options.WorkspaceResourceId, traceId, spanId), observed.Body);
+            TraceLinks.AzureMonitor(options.WorkspaceResourceId, traceId, spanId, options.TenantId), observed.Body);
 
     private async Task<(int Status, string Body)> TokenCallAsync(string token, string asset, CancellationToken ct)
     {

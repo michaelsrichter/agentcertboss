@@ -76,8 +76,15 @@ The Key Vault box does not claim private network connectivity. The hosted
 process cannot reach the old private vault. Its new public-network vault uses
 Entra role-based authorization and one exact state secret. This is a
 [documented network gap](azure-services.md#network-and-operations-limits).
-The new hosted deployment is still under verification at the 3 December
-2026 checkpoint; the diagram is not successful-run evidence.
+Live verification on 3 December 2026 passed hosted enrollment, registration,
+fresh child-token access, and network mTLS. The exact per-flow Azure Monitor
+queries each returned one stored span. See the
+[recorded evidence](../telemetry/events.md#recorded-live-evidence-3-december-2026).
+This diagram remains a design map, not a live progress display.
+
+The complete browser trace included three custom request rows plus one SDK
+tool-metadata span. The fixed website query intentionally returns the three
+approved rows; the complete trace can contain additional platform metadata.
 
 ## Managed identity is not the workload certificate
 
@@ -90,6 +97,10 @@ separately proves maintenance access. Do not combine their permissions.
 The hosted owner creates a replacement key and CSR. It registers and verifies
 the replacement before removing the old credential. The generic service only
 issues and revokes public records. Tokens already issued can work until expiry.
+
+This sequence passed live: after replacement and old-key retirement, a fresh
+token request with the old key returned 401 and its mTLS call returned 403.
+A later browser run with the replacement returned 200 for both flows.
 
 Read the [data flow](data-flow.md), [source tour](../code-tour.md), and
 [API contract](../api/authentication-stack.md) for precise checks.

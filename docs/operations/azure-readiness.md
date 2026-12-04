@@ -25,6 +25,27 @@ reserved telemetry environment-variable override. The corrected version
 returned real hosted status with `practiceModel=false`. Do not reuse the
 former prompt-agent evidence as proof of the new remote mTLS path.
 
+## Recorded verification, 3 December 2026
+
+| Actual check | Observed result |
+|---|---|
+| Independent generic CA | Service and device CSRs accepted and retired without any agent identity field |
+| Hosted runtime | `certificate-agent:3`, .NET Agent Framework, `practiceModel=false` |
+| Hosted certificate acquisition | Key generated in Foundry, public CSR signed by the separate CA, protected state saved in the agent vault |
+| Assigned user-owned blueprint | Exact public certificate registered and fresh child token accepted |
+| Flow A | Remote token API returned 200 |
+| Flow B | Separate network mTLS API returned 200 |
+| Each actual Monitor link | Its decoded query returned exactly one matching stored flow span |
+| Rotation and retirement | Replacement verified first; retired key returned token 401 and mTLS 403 |
+| Forged public certificate header | No TLS private key supplied; target returned 401 |
+| Complete browser-run trace | Four spans: three approved request rows plus one standard SDK tool step; fake credential and caller-trace markers had zero matches |
+| Issuer custody cleanup | Nine obsolete runtime key/manifest files removed only after protected backup and exact hash/version checks |
+| Issuer privilege cleanup | Old Graph credential grant, Foundry role and Monitor roles removed; issuer vault access preserved |
+| Browser views | Separate live portals, both flow links, desktop/320px light/dark screenshots, no script errors or page overflow |
+
+These are dated observations, not a promise that a certificate stays valid.
+The footer and returned runtime version identify the current release.
+
 Before sharing, require both actual flow results, a deliberate denial, actual
 Monitor rows, working flow-specific Azure links, and phone/dark-mode screenshots.
 Record remaining limits in [known issues](known-issues.md).

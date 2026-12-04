@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+New-Item -ItemType Directory -Path (Join-Path $root '.artifacts') -Force | Out-Null
 $account = az account show --subscription $SubscriptionId -o json --only-show-errors | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $account.tenantId -ne $TenantId) { throw 'Select the approved personal Azure tenant.' }
 $temporary = Join-Path $root '.artifacts\split-graph-request.json'

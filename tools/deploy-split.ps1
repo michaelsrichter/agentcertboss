@@ -8,6 +8,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
+if (-not $BuildOnly -and (git status --porcelain)) {
+    throw 'Commit the reviewed source changes before release so the portal code tours identify the deployed revision.'
+}
 if (Test-Path '.artifacts\azure-personal-context\azureProfile.json') {
     $env:AZURE_CONFIG_DIR = Join-Path $root '.artifacts\azure-personal-context'
 }
@@ -37,8 +40,8 @@ $hosted = & $azd ai agent show certificate-agent --output json | ConvertFrom-Jso
 if ($LASTEXITCODE -ne 0 -or $hosted.status -ne 'active') { throw 'An active real hosted agent is required; no prompt-agent fallback is supported.' }
 & .\tools\configure-split-access.ps1 -HostedPrincipalId $hosted.instance_identity.principal_id
 
-# Let the service assign the shared session handle. A local GUID is not proof
-# that a Foundry session exists. This status call does not invoke the model.
+# This operator-only smoke call proves the deployed runtime. Its session must
+# NOT be passed to the portal: Foundry binds sessions to their caller identity.
 $token = az account get-access-token --subscription $SubscriptionId --resource https://ai.azure.com --query accessToken -o tsv --only-show-errors
 if ($LASTEXITCODE -ne 0) { throw 'Operator Foundry authentication failed.' }
 try {
@@ -48,7 +51,7 @@ try {
     if ($status.hostingMode -ne 'foundry-hosted-agent-framework' -or $status.agentVersion -ne $hosted.version) { throw 'The hosted runtime did not confirm the intended version.' }
     $sessionId = [string]$response.Headers['x-agent-session-id']
     if ($sessionId -notmatch '^[A-Za-z0-9_-]{16,128}$') { throw 'Foundry did not return a valid assigned session handle.' }
-    $sessionId | Set-Content .artifacts\split-session-id.txt -NoNewline
+    $sessionId | Set-Content .artifacts\split-operator-probe-session-id.txt -NoNewline
 } finally { $token=$null }
 $identity = Get-Content .artifacts\split-identity.json -Raw | ConvertFrom-Json
 $deployer = az ad signed-in-user show --query id -o tsv --only-show-errors
@@ -56,7 +59,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the deployment principal.' }
 $deployment = az deployment group create --subscription $SubscriptionId -g $ResourceGroup -n split-certificate-agent `
     --template-file infra\web-demo\split-apps.bicep --parameters pkiAudience=$($identity.pkiAppId) `
     deployerPrincipalId=$deployer hostedPrincipalId=$($hosted.instance_identity.principal_id) `
-    hostedAgentVersion=$($hosted.version) sharedSessionId=$sessionId -o json --only-show-errors | ConvertFrom-Json
+    hostedAgentVersion=$($hosted.version) -o json --only-show-errors | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'The split-site infrastructure update failed.' }
 $deployment.properties.outputs | ConvertTo-Json -Depth 6 | Set-Content .artifacts\split-azure.json -Encoding utf8NoBOM
 

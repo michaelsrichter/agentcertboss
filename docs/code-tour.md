@@ -40,6 +40,28 @@ The new backend passed 13 tests with 88.53% line coverage. These are build
 and test results, not proof of deployed hosting, a remote TLS handshake, or
 cloud ingestion.
 
+### Recorded live verification: 3 December 2026
+
+The live checks used Foundry `certificate-agent:3`, hosting mode
+`foundry-hosted-agent-framework`, and `practiceModel=false`. The hosted process
+enrolled its CSR, registered the public certificate on the user-owned
+blueprint, and freshly verified access. These identify the captured deployment;
+future versions must be read from status and the build stamp.
+
+This sequence verifies issuance, replacement, and rejection of the retired key.
+
+| Step | Certificate | Observed result | Run trace ID |
+|---|---|---|---|
+| Hosted enrollment, registration, and fresh verification, then both flows | `cert_3143b92cbbea4879b4373341445b6e41` | Flow A 200; network mTLS Flow B 200 | `77f7c9cfb8cf6c3eb66212e283edc057` |
+| Rotation | `cert_b68c17c77d9745e6b6d9f51d48c68c33` | Replacement registered and freshly verified; first certificate then retired | Separate lifecycle checks; no invented run trace |
+| Retired first key, tested again | `cert_3143b92cbbea4879b4373341445b6e41` | Fresh token request 401; mTLS 403 | `10f4faaa10b109115b021c906e3afd4e` |
+| Live browser check of replacement | `cert_b68c17c77d9745e6b6d9f51d48c68c33` | Both flows 200 | `5f1dec413b95dc2e9cdf191b51c1ab54` |
+
+The exact decoded Azure Monitor link queries each returned one stored flow
+span. The browser's two per-flow link addresses and whole-run link matched the
+actual returned URLs. Twelve desktop/320-pixel, light/dark screenshots showed
+no overflow or script errors. See [stored-span evidence](telemetry/events.md#recorded-live-evidence-3-december-2026).
+
 ## 2. Foundry invokes the hosted application
 
 The official invocation server receives commands in the Foundry process.
@@ -128,8 +150,18 @@ does not make the secret anonymous or place the key in session files.
 ```
 
 The bundle does not go into a session filesystem: session files may be
-API-readable. It also never goes to the CA, browser, model, or telemetry.
-This one-replica demo is not a distributed key-management system.
+API-readable. It is not part of the CA request, browser response, model tool
+result, or named safe-logger input. This one-replica demo is not a distributed
+key-management system.
+
+After live verification, nine legacy runtime key/manifest files from the
+combined app were removed from the CA runtime folder. Cleanup ran only after
+a **DPAPI (Windows Data Protection API)**-protected backup and exact-file
+hash/version guards. Those guards checked that the files had not changed
+since inspection. No client private-key files remained in that runtime
+folder afterward. The CA's own signing key was not a consumer key and was
+not removed. This records the inspected folder's state; it does not claim
+that every historical copy or protected backup was erased.
 
 ## 6. The chosen workload identity is not the platform credential
 
@@ -197,6 +229,10 @@ The mapping belongs to the target, not the CA.
 
 This is not a loopback call inside the certificate-service host.
 
+The live negative check sent a public `X-ARR-ClientCert` header without a
+TLS private-key proof. The target returned HTTP 401. A copied public header
+did not replace the required certificate handshake in that tested path.
+
 ## 9. Return evidence, not secrets
 
 The approved tool runs only the selected flow: `both`, `token`, or `mtls`.
@@ -213,11 +249,16 @@ OpenTelemetry supplies a trace ID for the run and a span ID for each access
 check. A span is one step in a trace. The safe logger accepts fixed event
 names, result numbers, and timings, not prompts or credentials.
 
-The exported source is `CertificateAgent.SafeRequests`, with
-`service.name` set to `certificate-agent-runtime`. Only these custom safe
-spans are exported. Framework sources, automatic HTTP/body sources, and
-general `ILogger` sources are not exported. The canonical `MonitorReader`
-query selects that new service name, excluding historical monolith traces.
+The named logger uses `CertificateAgent.SafeRequests`, with
+`service.name` set to `certificate-agent-runtime`. Its input and custom tags
+are allowlisted. The app does not configure broad HTTP/body or general
+`ILogger` export. That is not a claim that Azure stores only these custom
+rows: the live browser trace also contained a standard SDK tool-metadata span.
+
+The canonical `MonitorReader` query selects the new service and approved
+`demo.event` values, excluding historical monolith traces and the extra
+SDK span without `demo.event`. It returned three approved rows from the
+browser trace's four stored spans.
 
 ```source-snippet
 {"file":"backend/CertificateAgent/RequestTelemetry.cs","anchor":"activity?.SetTag(\"demo.event\", step);","lines":10}
@@ -235,14 +276,22 @@ Flow A and Flow B have separately labeled links. Azure sign-in and workspace
 read permissions are required. Allow time for ingestion and inspect matching
 rows: a trace ID alone does not prove Azure stored the trace.
 
-Per-flow links currently filter raw `Id` against the returned 16-character
-span ID. Live verification must check how the Azure SDK stores that ID.
-If the whole-run trace has rows but a per-flow link does not, compare the
-stored format before claiming a missing flow or a working deep link.
+Per-flow links filter raw `Id` against the returned 16-character span ID.
+The exact decoded queries were executed live for trace
+`77f7c9cfb8cf6c3eb66212e283edc057`: Flow A matched
+`b8f5f48268471ff3` and Flow B matched `36fce4a967635585`, one stored row each.
+Rerun this check after SDK or link-format changes rather than assuming it
+will always match.
 
 The separate [request-log view](/monitor) reads a fixed safe projection.
 Cloud-row `time` is the span start; local prepared-event time is completion.
-Its local prepared rows are not cloud proof. The new hosted deployment is
-still under verification at the 3 December 2026 checkpoint; compilation
-does not establish final hosted success. See the [event list](telemetry/events.md)
-and [API inventory](api/authentication-stack.md).
+Its local prepared rows are not cloud proof.
+
+The complete browser trace's four rows were also searched using `pack_all()`,
+which includes every stored column in those rows. The made-up credential
+marker and caller trace marker beginning `111...` each had zero matches.
+The extra SDK row had tool metadata, not one of the custom `demo.event`
+values. This is bounded evidence for that stored trace, not a universal
+privacy claim about every SDK or platform record. See the
+[event list and metadata details](telemetry/events.md) and
+[API inventory](api/authentication-stack.md).

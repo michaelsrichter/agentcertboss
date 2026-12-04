@@ -30,6 +30,12 @@ The configured agent and version are visible in technical details. Their
 existence alone does not show the container is running. The status endpoint
 reports active, blocked, or not deployed.
 
+The live 3 December 2026 checks used `certificate-agent:3` with
+`hostingMode=foundry-hosted-agent-framework` and `practiceModel=false`.
+Hosted enrollment, registration, fresh verification, and both real access
+flows passed. The version is recorded evidence, not a permanent deployment
+setting. Later runs must read their returned runtime details.
+
 ## What Agent ID contributes
 
 The chosen user-owned parent blueprint holds the public credential. The child identity is the
@@ -76,14 +82,21 @@ online certificate status service, or published revocation list is connected.
 Maintenance data is simulated. Protected demo storage is not a complete
 enterprise key-management design.
 
-The new hosted design has no automatic deployment-success claim. Use a fresh
-run, its per-flow evidence, and stored Azure Monitor records. A trace ID alone
-is not stored proof.
+The recorded live checks include both successful flows, accepted replacement,
+old-key rejection after retirement, and stored Azure Monitor spans.
+The exact decoded per-flow link queries each returned one matching span.
+A later browser check also returned 200 for both flows. See the
+[recorded evidence](../telemetry/events.md#recorded-live-evidence-3-december-2026).
+A new trace ID alone is still not stored proof.
 
-The hosted deployment is still in progress at the 3 December 2026 checkpoint.
-Its new Key Vault uses a public network endpoint because the old private
+The new Key Vault uses a public network endpoint because the old private
 vault is unreachable from hosting. Entra roles still protect the exact state
 secret, but the missing private path is a documented network gap.
+
+The fixed log view exposes three approved request rows for a two-flow run.
+It is not the whole platform trace: the tested browser trace also contained
+one SDK tool-metadata span. Privacy claims must distinguish that broader
+stored trace from the small website projection.
 
 Official references:
 
