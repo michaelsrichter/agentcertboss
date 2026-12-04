@@ -110,6 +110,13 @@ In-place replacement of running .NET binaries once caused
 the real application, not only an upload receipt. Cold starts can still take
 several minutes.
 
+A synchronous stopped-site ZIP request also returned HTTP 504 even though
+Kudu later confirmed the exact deployment completed successfully. The server
+copy took over five minutes, beyond the front-end request window. The release
+script now uses asynchronous upload, skips unnecessary Kudu warmup, and polls
+the exact returned deployment ID before starting the site. An uncertain
+upload is never blindly repeated.
+
 The old request-log read-back query used an unquoted `time` name. Azure had
 stored the rows but rejected that query with 400; the website returned 502.
 The corrected fixed query quotes the column. It did not need broader access.

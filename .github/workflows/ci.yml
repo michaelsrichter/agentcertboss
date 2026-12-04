@@ -26,6 +26,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate skills, agents, and prompt routing
         run: python3 tools/validate-guidance.py
+      - name: Test deployment receipt read-back
+        shell: pwsh
+        run: ./tools/tests/deploy-split.tests.ps1
 
   bicep-validate:
     runs-on: ubuntu-latest

@@ -60,8 +60,11 @@ Never overwrite an existing credential secret with an empty initializer.
 Build only after the final public commit so both HTML code tours link to that
 revision. `deploy-split.ps1` builds independent packages, verifies the active
 hosted agent, checks it without a model call, updates role-specific
-settings, then stops each site before replacing its binaries. It restarts each
-site even if upload fails. A ZIP receipt is not functional verification.
+settings, then stops each site before replacing its binaries. Upload is
+asynchronous, followed by bounded read-only polling of its exact deployment
+ID. The site starts only after Kudu confirms completion. An uncertain upload
+is not repeated, and the site remains stopped until reconciled. A ZIP receipt
+is not functional verification.
 
 The portal creates its own Foundry session with its managed identity. It saves
 only that public handle and version in portal storage. An operator-created

@@ -76,19 +76,51 @@ if ($obsolete.Count -gt 0) {
 }
 $settings=$null
 
+function Wait-ConfirmedDeployment([string]$Site, $Receipt) {
+    if ($Receipt.id -notmatch '^[a-fA-F0-9-]{36}$') { throw 'Azure did not return an exact deployment ID. Inspect the site before repeating the upload.' }
+    $url = "https://$Site.scm.azurewebsites.net/api/deployments/$($Receipt.id)"
+    $deadline = [DateTimeOffset]::UtcNow.AddMinutes(10)
+    $token = az account get-access-token --subscription $SubscriptionId --resource https://management.azure.com/ --query accessToken -o tsv --only-show-errors
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot authenticate the deployment read-back.' }
+    try {
+        do {
+            if ($Receipt.status -eq 4 -and $Receipt.complete) { return }
+            if ($Receipt.status -eq 3) { throw "Kudu reported a failed deployment for $Site. Inspect its deployment log." }
+            Start-Sleep -Seconds 10
+            try {
+                $read = Invoke-WebRequest $url -Headers @{Authorization="Bearer $token"} -SkipHttpErrorCheck -TimeoutSec 30
+                if ($read.StatusCode -eq 200) { $Receipt = $read.Content | ConvertFrom-Json }
+                elseif ($read.StatusCode -notin 502,503,504) { throw "Deployment read-back returned HTTP $($read.StatusCode)." }
+            } catch [System.Net.Http.HttpRequestException] {
+                Write-Warning 'Deployment read-back connection is not ready; the upload is not repeated.'
+            } catch [System.OperationCanceledException] {
+                Write-Warning 'Deployment read-back timed out; the upload is not repeated.'
+            }
+        } while ([DateTimeOffset]::UtcNow -lt $deadline)
+        throw "The deployment state for $Site remains uncertain. No successful publication is assumed."
+    } finally { $token=$null }
+}
+
 foreach ($site in @($issuer,'app-certagent-target-xdpj7n','app-certagent-personal-xdpj7n')) {
     $project = if ($site -eq $issuer) { 'AgentCertBoss.Api' } else { 'CertificateAgent' }
+    $publicationConfirmed = $false
     try {
         az webapp stop --subscription $SubscriptionId -g $ResourceGroup -n $site --only-show-errors
         if ($LASTEXITCODE -ne 0) { throw "Could not stop $site safely." }
         if ($site -eq $issuer) { & .\tools\migrate-pki-inventory.ps1 }
-        az webapp deploy --subscription $SubscriptionId -g $ResourceGroup -n $site `
+        $receipt = az webapp deploy --subscription $SubscriptionId -g $ResourceGroup -n $site `
             --src-path ".artifacts\split-release-$project.zip" --type zip --clean true --restart false `
-            --async false --track-status false --timeout 600000 -o none --only-show-errors
+            --async true --enable-kudu-warmup false --track-status false --timeout 600000 -o json --only-show-errors | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0) { throw "Deployment receipt failed for $site. Inspect before repeating." }
+        Wait-ConfirmedDeployment $site $receipt
+        $publicationConfirmed = $true
     } finally {
-        az webapp start --subscription $SubscriptionId -g $ResourceGroup -n $site --only-show-errors
-        if ($LASTEXITCODE -ne 0) { throw "Restart failed for $site." }
+        if ($publicationConfirmed) {
+            az webapp start --subscription $SubscriptionId -g $ResourceGroup -n $site --only-show-errors
+            if ($LASTEXITCODE -ne 0) { throw "Restart failed for $site." }
+        } else {
+            Write-Warning "$site remains stopped until its deployment is reconciled. This avoids starting against files that may still be changing."
+        }
     }
 }
 Write-Output 'Three web roles published. Verify each real endpoint, both hosted flows, cloud rows and source revision before declaring release success.'
