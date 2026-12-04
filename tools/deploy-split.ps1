@@ -77,8 +77,15 @@ if ($obsolete.Count -gt 0) {
 $settings=$null
 
 function Wait-ConfirmedDeployment([string]$Site, $Receipt) {
-    if ($Receipt.id -notmatch '^[a-fA-F0-9-]{36}$') { throw 'Azure did not return an exact deployment ID. Inspect the site before repeating the upload.' }
-    $url = "https://$Site.scm.azurewebsites.net/api/deployments/$($Receipt.id)"
+    if ($Receipt.id -match '^[a-fA-F0-9-]{36}$') {
+        $url = "https://$Site.scm.azurewebsites.net/api/deployments/$($Receipt.id)"
+    } elseif ($Receipt.location -and
+        [Uri]::IsWellFormedUriString($Receipt.location,[UriKind]::Absolute) -and
+        ([Uri]$Receipt.location).Scheme -eq 'https' -and
+        ([Uri]$Receipt.location).Host -eq "$Site.scm.azurewebsites.net" -and
+        ([Uri]$Receipt.location).AbsolutePath -match '^/api/deployments/[A-Za-z0-9._-]+$') {
+        $url = $Receipt.location
+    } else { throw 'Azure did not return an exact deployment ID or trusted status location. Inspect the site before repeating the upload.' }
     $deadline = [DateTimeOffset]::UtcNow.AddMinutes(10)
     $token = az account get-access-token --subscription $SubscriptionId --resource https://management.azure.com/ --query accessToken -o tsv --only-show-errors
     if ($LASTEXITCODE -ne 0) { throw 'Cannot authenticate the deployment read-back.' }
@@ -101,6 +108,29 @@ function Wait-ConfirmedDeployment([string]$Site, $Receipt) {
     } finally { $token=$null }
 }
 
+function Send-AsynchronousZip([string]$Site,[string]$Package) {
+    $token = az account get-access-token --subscription $SubscriptionId --resource https://management.azure.com/ --query accessToken -o tsv --only-show-errors
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot authenticate the package upload.' }
+    $handler=[Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect=$false
+    $client=[Net.Http.HttpClient]::new($handler)
+    $client.Timeout=[TimeSpan]::FromMinutes(2)
+    try {
+        $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$token)
+        $stream=[IO.File]::OpenRead([IO.Path]::GetFullPath($Package))
+        try {
+            $content=[Net.Http.StreamContent]::new($stream)
+            $content.Headers.ContentType=[Net.Http.Headers.MediaTypeHeaderValue]::new('application/zip')
+            $response=$client.PostAsync("https://$Site.scm.azurewebsites.net/api/zipdeploy?isAsync=true&deployer=AgentCertBoss",$content).GetAwaiter().GetResult()
+        } finally { $stream.Dispose() }
+        if ([int]$response.StatusCode -notin 200,202 -or -not $response.Headers.Location) {
+            throw "Kudu did not confirm asynchronous acceptance (HTTP $([int]$response.StatusCode)). Inspect before sending another upload."
+        }
+        $location=[Uri]::new([Uri]"https://$Site.scm.azurewebsites.net",$response.Headers.Location)
+        return [PSCustomObject]@{location=$location.AbsoluteUri;status=0;complete=$false}
+    } finally { $token=$null;$client.Dispose();$handler.Dispose() }
+}
+
 foreach ($site in @($issuer,'app-certagent-target-xdpj7n','app-certagent-personal-xdpj7n')) {
     $project = if ($site -eq $issuer) { 'AgentCertBoss.Api' } else { 'CertificateAgent' }
     $publicationConfirmed = $false
@@ -108,10 +138,7 @@ foreach ($site in @($issuer,'app-certagent-target-xdpj7n','app-certagent-persona
         az webapp stop --subscription $SubscriptionId -g $ResourceGroup -n $site --only-show-errors
         if ($LASTEXITCODE -ne 0) { throw "Could not stop $site safely." }
         if ($site -eq $issuer) { & .\tools\migrate-pki-inventory.ps1 }
-        $receipt = az webapp deploy --subscription $SubscriptionId -g $ResourceGroup -n $site `
-            --src-path ".artifacts\split-release-$project.zip" --type zip --clean true --restart false `
-            --async true --enable-kudu-warmup false --track-status false --timeout 600000 -o json --only-show-errors | ConvertFrom-Json
-        if ($LASTEXITCODE -ne 0) { throw "Deployment receipt failed for $site. Inspect before repeating." }
+        $receipt = Send-AsynchronousZip $site ".artifacts\split-release-$project.zip"
         Wait-ConfirmedDeployment $site $receipt
         $publicationConfirmed = $true
     } finally {

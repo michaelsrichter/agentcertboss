@@ -35,4 +35,8 @@ Wait-ConfirmedDeployment 'test-site' (Receipt 2 $false)
 if ($script:reads -ne 2) { throw 'A transient gateway timeout must retry only the exact read.' }
 $script:responses.Enqueue([PSCustomObject]@{StatusCode=403;Content='Denied'})
 MustFail { Wait-ConfirmedDeployment 'test-site' (Receipt 2 $false) } 'HTTP 403'
+$script:responses.Enqueue([PSCustomObject]@{StatusCode=200;Content=((Receipt 4 $true)|ConvertTo-Json)})
+Wait-ConfirmedDeployment 'test-site' ([PSCustomObject]@{location='https://test-site.scm.azurewebsites.net/api/deployments/11111111-1111-1111-1111-111111111111';status=0;complete=$false})
+MustFail { Wait-ConfirmedDeployment 'test-site' ([PSCustomObject]@{location='https://other.invalid/api/deployments/latest';status=0;complete=$false}) } 'trusted status location'
+MustFail { Wait-ConfirmedDeployment 'test-site' ([PSCustomObject]@{location='http://test-site.scm.azurewebsites.net/api/deployments/latest';status=0;complete=$false}) } 'trusted status location'
 Write-Output 'Deployment read-back tests passed: confirmed, pending, transient gateway timeout, failure, unknown ID, and authorization denial.'
