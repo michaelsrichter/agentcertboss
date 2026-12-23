@@ -10,6 +10,6 @@
   "devDependencies": {
     "jsdom": "^26.1.0",
     "marked": "^18.1.1",
-    "sanitize-html": "^2.18.1"
+    "sanitize-html": "^2.18.2"
   }
 }
